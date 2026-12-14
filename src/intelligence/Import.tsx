@@ -390,7 +390,13 @@ export function Import({
                       label="Evidência opcional"
                       hint="No modo local, o arquivo é anexado sem análise do conteúdo."
                     >
-                      <select value={fileId} onChange={(e) => select(e.target.value)}>
+                      <select
+                        value={fileId}
+                        onChange={(e) => {
+                          select(e.target.value);
+                          allow(false);
+                        }}
+                      >
                         <option value="">Sem anexo</option>
                         {p.files.map((f) => (
                           <option key={f.id} value={f.id}>
@@ -406,12 +412,20 @@ export function Import({
                       </button>
                     </div>
                   )}
-                  {options.model && (
-                    <label className="ai-check">
-                      <input type="checkbox" checked={remote} onChange={(e) => allow(e.target.checked)} />
-                      Autorizo enviar relato, anexo, até 100 tarefas e materiais à OpenAI para análise. Pode haver
-                      cobrança.
-                    </label>
+                  {options.model &&
+                  options.usingPlan &&
+                  p.files.some((f) => f.id === fileId && f.mime.startsWith("audio/")) ? (
+                    <small>
+                      O plano ChatGPT não transcreve áudio. Digite o relato para manter a gravação como evidência local.
+                    </small>
+                  ) : (
+                    options.model && (
+                      <label className="ai-check">
+                        <input type="checkbox" checked={remote} onChange={(e) => allow(e.target.checked)} />
+                        Autorizo enviar relato, anexo, até 100 tarefas e materiais à OpenAI para análise. A consulta usa
+                        o plano ou os créditos da conta conectada.
+                      </label>
+                    )
                   )}
                 </>
               )}

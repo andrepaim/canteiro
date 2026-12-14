@@ -16,6 +16,14 @@ export function View(props: ModuleProps) {
   const Body = props.page === "assistant" ? Assistant : InboxView;
   return (
     <div className="intelligence">
+      {options.usingPlan && (
+        <p className="muted">
+          Usando o plano ChatGPT nas consultas externas ·{" "}
+          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+            Gerenciar uso
+          </a>
+        </p>
+      )}
       <Body key={props.project.id} {...props} options={options} />
     </div>
   );

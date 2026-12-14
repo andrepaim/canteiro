@@ -34,14 +34,29 @@ if(process.argv[1].endsWith("wacli")){
  else if(args.includes("transaction")&&args.includes("conta-obra"))say({limit:500,offset:0,total:1,rows:[{id:"bank-abc",date:new Date(date).toISOString(),amount:150,transactionType:"CREDIT",currency:"BRL",status:"POSTED",isForecast:0,accountId:"conta-obra",description:"Entrada",importedDescription:"PIX",counterparty:"Sol",accountType:"BANK",rail:null,classification:null}]})
  else process.exit(2)
 }`;
-const provider = `globalThis.fetch=async (url,params)=>{
- if(url.endsWith("/models/exemplo"))return Response.json({ok:true})
+const provider = `import {generateKeyPairSync, sign, createHash} from "node:crypto";
+const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+const encode=obj=>Buffer.from(JSON.stringify(obj)).toString("base64url")
+globalThis.fetch=async (url,params)=>{
+ if(url.endsWith("/jwks.json"))return Response.json({keys:[{...publicKey.export({format:"jwk"}),kid:"test"}]})
+ if(url.endsWith("/oauth/token")){
+   const [nonce,challenge]=params.body.get("code").split(".")
+   if(createHash("sha256").update(params.body.get("code_verifier")).digest("base64url")!==challenge)throw Error("PKCE")
+   const unsigned=encode({alg:"RS256",kid:"test"})+"."+encode({iss:"https://auth.openai.com",aud:"oaiapp_fixture",nonce,sub:"account",email:"obra@example.test",exp:Math.floor(Date.now()/1000)+3600})
+   const id_token=unsigned+"."+sign("sha256",Buffer.from(unsigned),privateKey).toString("base64url")
+   return Response.json({id_token,scope:"openid chatgpt.tokens.use.direct",access_token:"private-fixture",refresh_token:"private-fixture-refresh",expires_in:3600})
+ }
+ if(url.endsWith("/oauth/revoke"))return new Response("")
+ if(params.headers.Authorization!=="Bearer private-fixture")throw Error("Wrong account")
+ if(url.endsWith("/models"))return Response.json({models:[{visibility:"list",slug:"one",display_name:"Primeiro"},{visibility:"hidden",slug:"hidden"},{visibility:"list",slug:"two",display_name:"Segundo"}]})
  if(!url.endsWith("/responses"))throw Error("Unexpected HTTP request")
  const payload=JSON.parse(params.body)
  const items=JSON.parse(payload.input[0].content[0].text).rows
  if(items.length!==2||params.body.includes("bank-abc"))throw Error("Invalid analysis context")
  const rows=items.map(({row},i)=>({row,related:items[1-i].row,proposal:{kind:"keep"},uncertain:true,rationale:"Conferir valor do sinal."}))
- return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({rows})}]}]})
+ if(payload.store!==false||!payload.stream||payload.model!=="two"||"max_output_tokens" in payload)throw Error("Wrong plan request")
+ const response={status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({rows})}]}]}
+ return new Response("data: "+JSON.stringify({type:"response.completed",response})+"\\n\\n",{headers:{"Content-Type":"text/event-stream"}})
 }`;
 test("links the device, resolves the actual group sender, selects an account and reviews both sources with consent", async ({
   page,
@@ -108,11 +123,43 @@ test("links the device, resolves the actual group sender, selects an account and
     await btn("Salvar credenciais").click();
     await expect(btn("Editar credenciais")).toBeVisible();
     await page.getByRole("button", { name: /OpenAI Planos/ }).click();
-    await page.getByLabel("Chave de API").fill("private-fixture");
-    await page.getByLabel("Modelo", { exact: false }).fill("exemplo");
-    await btn("Salvar configuração").click();
-    await btn("Testar acesso salvo").click();
-    await expect(page.getByText(/reconheceu a chave/)).toBeVisible();
+    await expect(page.getByLabel("Chave de API")).toHaveCount(0);
+    async function fits() {
+      for (const width of [320, 375, 768, 930, 1360]) {
+        await page.setViewportSize({ width, height: 860 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    }
+    await fits();
+    await page.context().route("https://**", (route) => route.abort());
+    await page.context().route("**/api/ai/chatgpt/open/*", async (route) => {
+      const redirect = await route.fetch({ maxRedirects: 0 });
+      expect(redirect.status()).toBe(302);
+      const auth = new URL(redirect.headers().location);
+      expect(auth.origin).toBe("https://auth.openai.com");
+      const q = auth.searchParams;
+      expect(q.get("agent_name_hint")).toBe("Canteiro");
+      const returned = new URL(String(q.get("redirect_uri")));
+      returned.search = new URLSearchParams({
+        client_id: "oaiapp_fixture",
+        state: String(q.get("state")),
+        code: q.get("nonce") + "." + q.get("code_challenge"),
+      }).toString();
+      await route.fulfill({ status: 302, headers: { location: returned.href } });
+    });
+    const popup = page.context().waitForEvent("page");
+    await btn("Continuar com ChatGPT").click();
+    const login = await popup;
+    await expect(login.getByText(/Volte à aba/)).toBeVisible();
+    await login.close();
+    await btn("Entendi").click();
+    await expect(page.getByText(/obra@example.test/)).toBeVisible();
+    await expect(page.getByLabel("Modelo do ChatGPT").locator("option")).toHaveCount(2);
+    await fits();
+    await page.getByLabel("Modelo do ChatGPT").selectOption("two");
+    await expect(page.getByText("Modelo atualizado.")).toBeVisible();
+    await btn("Atualizar modelos").click();
+    await expect(page.getByText(/Conexão confirmada/)).toBeVisible();
     await page.reload();
     for (const url of ["settings", "saldo/status"]) {
       const config = await page.request.get(host + "/api/ai/" + url);
@@ -139,6 +186,14 @@ test("links the device, resolves the actual group sender, selects an account and
     await btn("Conferir período").click();
     await btn("Ver prévia").click();
     await expect(btn("Importar seleção (0)")).toBeDisabled();
+    await btn("Fechar").click();
+    await page.setViewportSize({ width: 1300, height: 900 });
+    await btn("Integrações").click();
+    await page.getByRole("button", { name: /OpenAI Planos/ }).click();
+    await expect(page.getByLabel("Modelo do ChatGPT")).toHaveValue("two");
+    await btn("Sair do ChatGPT").click();
+    await btn("Confirmar saída").click();
+    await expect(btn("Entrar novamente")).toBeVisible();
   } finally {
     await page.context().close();
     if (proc.exitCode === null) proc.kill("SIGTERM");

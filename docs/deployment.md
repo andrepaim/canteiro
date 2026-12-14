@@ -22,11 +22,13 @@ Use `npm start` para iniciar a [instalação persistente](http://127.0.0.1:4330)
 | `CANTEIRO_DATA` | Diretório persistente, por padrão `~/.canteiro`. Contém o SQLite, anexos e histórico. |
 | `CANTEIRO_PASSWORD` | Senha administrativa de pelo menos 12 caracteres. Use um gerenciador de segredos. |
 | `CANTEIRO_ORIGIN` | Origem HTTPS exata, sem caminho nem barra final. Exige senha fixa. |
-| `CANTEIRO_WACLI`, `CANTEIRO_SALDO`, `CANTEIRO_OPENAI_KEY`, `CANTEIRO_OPENAI_MODEL` | [Integrações opcionais e consentimento](intelligence.md). |
+| `CANTEIRO_WACLI`, `CANTEIRO_SALDO` | [Integrações opcionais e consentimento](intelligence.md). |
 
 O servidor lê variáveis de ambiente do processo. Evite gravar senhas, conversas ou dados bancários na árvore do repositório. O banco e os backups contêm dados privados em texto legível e anexos originais. Use armazenamento protegido, com criptografia de disco e acesso restrito.
 
-O arquivo `canteiro.sqlite.connections.sqlite` em `CANTEIRO_DATA` guarda as opções da instalação e as credenciais digitadas em **Integrações**. Os valores ficam em texto legível no servidor. Restrinja o diretório ao usuário do serviço e proteja o disco. O comando `npm run backup` exclui esse arquivo e os perfis externos do wacli e do Saldo. As associações da obra, mensagens importadas e conciliações fazem parte do backup. Ao restaurar em outro servidor, reconfigure os serviços e confira os identificadores antes da próxima leitura.
+O arquivo `canteiro.sqlite.connections.sqlite` em `CANTEIRO_DATA` guarda as opções da instalação, as credenciais Pluggy e as sessões ChatGPT. Os valores ficam em texto legível no servidor. Restrinja o diretório ao usuário do serviço e proteja o disco. O comando `npm run backup` exclui esse arquivo e os perfis externos do wacli e do Saldo. As associações da obra, mensagens importadas e conciliações fazem parte do backup. Ao restaurar em outro servidor, reconfigure os serviços e confira os identificadores antes da próxima leitura.
+
+Para [entrar com o ChatGPT](intelligence.md#entrar-com-o-chatgpt), use um navegador na própria máquina do servidor. Faça o login em modo local antes de habilitar o proxy e `CANTEIRO_ORIGIN`. Para renovar a autorização manualmente, desabilite o encaminhamento e execute em modo local com o mesmo diretório de dados. O Canteiro renova sessões autorizadas automaticamente quando necessário.
 
 ## Acesso por celular ou cliente externo
 

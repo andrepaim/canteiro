@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { runner } from "../../vendor/work-ledger/src/connectors/run.ts";
 import { preflight } from "../../vendor/work-ledger/src/connectors/wacli.ts";
+import { registerChatGPT } from "../connections/chatgpt.ts";
 import type { settings } from "../connections/private.ts";
 import { registerSaldo } from "../connections/saldo.ts";
 import { registerWhatsApp, whatsappReadOnly } from "../connections/whatsapp.ts";
@@ -20,6 +21,7 @@ type Dependencies = {
   readFile: (projectId: string, id: string) => { bytes: Buffer; mime: string; name: string };
   owner: (req: FastifyRequest) => string;
   config: ReturnType<typeof settings>;
+  local: boolean;
   demo: boolean;
 };
 export async function register(app: FastifyInstance, deps: Dependencies) {
@@ -40,17 +42,22 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
   };
   const model = () => config.get("model") ?? process.env.CANTEIRO_OPENAI_MODEL?.trim() ?? "";
   const key = () => config.get("key") ?? process.env.CANTEIRO_OPENAI_KEY?.trim() ?? "";
+  const plan = registerChatGPT(app, { owner: deps.owner, config, enabled: () => enabled("OpenAI"), local: deps.local });
+  // After the first ChatGPT login, no error or sign-out can restore API billing.
+  const legacy = () => !demo && !plan.registered() && !!key() && !!model();
   const options = () => ({
     WhatsApp: enabled("WhatsApp"),
     Saldo: enabled("Saldo"),
-    model: enabled("OpenAI") && !!key() && !!model(),
+    model: enabled("OpenAI") && (plan.canUse() || legacy()),
   });
   const setup = () => ({
     ...options(),
     demo,
-    configured: !demo && !!key(),
+    configured: legacy(),
+    chatgpt: demo ? undefined : plan.view(),
+    usingPlan: !demo && plan.canUse(),
     saved: !demo && !!config.get("key"),
-    modelName: demo ? "" : model(),
+    modelName: legacy() ? model() : "",
     aiEnabled: enabled("OpenAI"),
   });
   const project = (id: string) => {
@@ -60,6 +67,7 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
   };
   const ai = () => {
     if (!options().model) throw new Refusal(disabled);
+    if (plan.registered()) return plan.connection();
     return { key: key(), model: model(), fetcher: fetch };
   };
   app.get("/api/ai/options", async () => options());
@@ -69,47 +77,17 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
     const v = z
       .discriminatedUnion("action", [
         z.strictObject({ action: z.literal("toggle"), service, enabled: z.boolean() }),
-        z.strictObject({
-          action: z.literal("credentials"),
-          model: z
-            .string()
-            .trim()
-            .regex(/^[\w.:/-]{1,140}$/),
-          key: z.string().trim().min(10).max(512).regex(/^\S+$/).optional(),
-        }),
         z.strictObject({ action: z.literal("remove") }),
       ])
       .parse(req.body);
-    if (v.action === "toggle") config.set("on." + v.service, v.enabled ? "1" : "0");
-    else if (v.action === "credentials") {
-      if (!v.key && !key()) throw new Refusal("Informe a chave da OpenAI.");
-      if (v.key) config.set("key", v.key);
-      config.set("model", v.model);
-      config.set("on.OpenAI", "1");
+    if (v.action === "toggle") {
+      config.set("on." + v.service, v.enabled ? "1" : "0");
+      if (v.service === "OpenAI" && !v.enabled) plan.clean();
     } else {
       config.set("key", "");
       config.set("model", "");
-      config.set("on.OpenAI", "0");
     }
     return setup();
-  });
-  app.post("/api/ai/test", async () => {
-    const config = ai();
-    try {
-      const response = await fetch("https://api.openai.com/v1/models/" + encodeURIComponent(config.model), {
-        headers: { Authorization: "Bearer " + config.key },
-        redirect: "error",
-        signal: AbortSignal.timeout(12000),
-      });
-      await response.body?.cancel();
-      if (response.ok) return { ok: true };
-      throw new Refusal(
-        response.status === 401 ? "Chave recusada pela OpenAI." : "Não foi possível verificar o acesso a esse modelo.",
-      );
-    } catch (e) {
-      if (e instanceof Refusal) throw e;
-      throw new Refusal("Falha de conexão com a OpenAI.");
-    }
   });
   const wa = () => enabled("WhatsApp");
   const checkWa = () => {

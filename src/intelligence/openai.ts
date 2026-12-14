@@ -14,7 +14,10 @@ export const requestSchema = z.strictObject({
   day: isoDate.optional(),
 });
 type FileData = { mime: string; bytes: Buffer };
-type Options = { key: string; model: string; fetcher: typeof fetch };
+export type Options = { model: string } & (
+  | { key: string; fetcher: typeof fetch }
+  | { plan: (body: string) => Promise<unknown> }
+);
 const responseSchema = z.object({
   status: z.literal("completed"),
   output: z.array(
@@ -38,6 +41,11 @@ const prompts = {
 };
 
 export async function send(options: Options, endpoint: string, body: FormData | string): Promise<unknown> {
+  if ("plan" in options) {
+    if (endpoint !== "responses" || typeof body !== "string")
+      throw Error("O plano ChatGPT não inclui transcrição de áudio. Use o ditado local ou informe o texto.");
+    return options.plan(body);
+  }
   try {
     const response = await options.fetcher(`https://api.openai.com/v1/${endpoint}`, {
       method: "POST",

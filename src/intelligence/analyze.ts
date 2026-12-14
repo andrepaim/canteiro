@@ -3,7 +3,7 @@ import { day, distance, money } from "../domain/common.ts";
 import type { Project, Suggestion } from "../domain/types.ts";
 import { accounts } from "../finance/model.ts";
 import { materials, tasks } from "../planning/model.ts";
-import { send } from "./openai.ts";
+import { type Options, send } from "./openai.ts";
 import { type Candidate, candidateSchema, fieldProposals } from "./schema.ts";
 
 const ref = z.string().min(2).max(6);
@@ -157,12 +157,7 @@ function prompt(p: Project, items: Candidate[], today: string) {
   return { data, jobs, orders, bills };
 }
 
-export async function analyze(
-  p: Project,
-  today: string,
-  items: Candidate[],
-  options: { key: string; model: string; fetcher: typeof fetch },
-): Promise<Candidate[]> {
+export async function analyze(p: Project, today: string, items: Candidate[], options: Options): Promise<Candidate[]> {
   const parsed = z.array(candidateSchema).min(1).max(20).safeParse(items);
   if (!parsed.success || new Set(items.map((i) => i.ref)).size !== items.length)
     throw Error("Escolha entre 1 e 20 registros distintos.");

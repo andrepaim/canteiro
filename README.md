@@ -37,6 +37,10 @@ In **Integrações**, pair the company phone by QR or code. Link a group to the 
 
 ![A WhatsApp group linked to the Pinheiros renovation and a contact linked to the client.](screenshots/connections.png)
 
+### Sign in with ChatGPT
+
+On the computer running the private server, choose **Integrações → OpenAI → Continuar com ChatGPT**. Approve plan usage in the browser and choose a model from your account. No API key is needed. Requests use your ChatGPT plan or credits. [Setup and account controls](docs/intelligence.md#entrar-com-o-chatgpt).
+
 ### Turn messages and bank entries into reviewed changes
 
 A message says the electrical work is 80% complete. Another requests a shelf. **Caixa de entrada** shows the original evidence next to the suggested update. Review, correct or decline each suggestion. The shelf starts as a draft change order. The contract price changes only after approval.

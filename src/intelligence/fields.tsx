@@ -5,7 +5,7 @@ import type { ModuleProps } from "../domain/types.ts";
 import { HttpError, request } from "../ui/api.ts";
 import { Field } from "../ui/common.tsx";
 
-export type Options = { demo?: boolean; WhatsApp: boolean; Saldo: boolean; model: boolean };
+export type Options = { usingPlan?: boolean; demo?: boolean; WhatsApp: boolean; Saldo: boolean; model: boolean };
 export type Props = ModuleProps & { options: Options };
 
 export async function api<T>(path: string, data?: unknown): Promise<T> {

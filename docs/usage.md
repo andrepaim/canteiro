@@ -10,7 +10,7 @@ A faixa superior troca a obra selecionada. A seta circular atualiza os dados dep
 
 ## Conectar o WhatsApp e o Saldo
 
-Em **Integrações**, conecte o WhatsApp e o Saldo da empresa. Vincule o grupo à obra, associe cada contato ao cliente, profissional ou fornecedor e escolha a conta padrão. Em **Caixa de entrada → Conferir período**, escolha as fontes e revise a prévia. A análise conjunta com OpenAI é opcional. Veja o [passo a passo de configuração e revisão](intelligence.md#conectar-a-empresa-e-selecionar-fontes-por-obra).
+Em **Integrações**, conecte o WhatsApp e o Saldo da empresa. Vincule o grupo à obra, associe cada contato ao cliente, profissional ou fornecedor e escolha a conta padrão. Em **Caixa de entrada → Conferir período**, escolha as fontes e revise a prévia. Para a análise conjunta, escolha **Integrações → OpenAI → Continuar com ChatGPT** e selecione o modelo da conta. Veja o [passo a passo de configuração e revisão](intelligence.md#conectar-a-empresa-e-selecionar-fontes-por-obra).
 
 ## Montar o plano e combinar o preço
 

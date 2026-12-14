@@ -71,12 +71,19 @@ As opções salvas na interface têm prioridade sobre os valores iniciais do amb
 | --- | --- |
 | `CANTEIRO_WACLI=1` | Ativa inicialmente o acesso ao wacli. |
 | `CANTEIRO_SALDO=1` | Ativa inicialmente o acesso ao Saldo. |
-| `CANTEIRO_OPENAI_KEY` | Chave da API OpenAI. |
-| `CANTEIRO_OPENAI_MODEL` | Modelo com suporte à Responses API e saídas estruturadas. Para imagens e PDFs, escolha um modelo compatível com esses conteúdos. |
 
-## Uso opcional da OpenAI
+## Entrar com o ChatGPT
 
-Em **Integrações → OpenAI**, salve a chave e o modelo ou use os valores do servidor. **Testar acesso salvo** consulta o modelo sem enviar dados da obra. Cada análise exige autorização e pode gerar cobrança. Confira se o material pode ser compartilhado com esse serviço.
+1. No computador que executa o Canteiro, inicie a instalação privada com `npm start` e abra [Integrações](http://127.0.0.1:4330/#obra//connections). Use a porta configurada se for diferente. O login requer acesso local, com `CANTEIRO_ORIGIN` vazio. Se a versão anterior ainda estiver aberta, salve os formulários, reinicie o servidor e recarregue a página.
+2. Escolha **OpenAI → Continuar com ChatGPT**. Uma aba da OpenAI vai pedir a conta e a autorização para usar o plano. Se o navegador bloquear a aba, clique em **Abrir login**. Mantenha a aba do Canteiro aberta e conclua a autorização em até dez minutos. O retorno usa `127.0.0.1` na mesma porta do Canteiro.
+3. Volte a **Integrações**. Confira a conta e escolha o **Modelo do ChatGPT**. O primeiro modelo disponível vem selecionado. **Atualizar modelos** consulta a lista da conta sem enviar dados da obra. Se o acesso ao plano estiver pendente, escolha **Autorizar plano**.
+4. A seleção vale para todas as obras. **Adicionar outra conta** cria um vínculo separado. **Usar conta** alterna entre sessões. **Sair do ChatGPT** solicita a revogação e apaga os tokens locais. **Entrar novamente** reutiliza o cadastro da conta. Se a revogação não for confirmada, confira o acesso nas configurações do ChatGPT.
+
+Cada envio exige consentimento e pode consumir o plano ou os créditos da conta. Confira se o material pode ser compartilhado. Em caso de limite, [gerencie o uso](https://chatgpt.com/settings/usage) ou continue com as sugestões locais. A disponibilidade depende da conta, do modelo e das [limitações do plano](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Use o ditado local para áudio. Imagens e PDFs exigem um modelo compatível.
+
+**Instalações anteriores** podem manter sua configuração existente de API (`CANTEIRO_OPENAI_KEY` e `CANTEIRO_OPENAI_MODEL` ou uma chave já salva) até o primeiro login validado. A partir dele, o Canteiro usa somente a conta ChatGPT para consultas externas. Sair, perder a autorização ou atingir a cota não reativa cobranças pela API. Use **Remover chave anterior** para apagar uma chave salva no Canteiro. A configuração do ambiente do servidor continua sob controle do administrador.
+
+## Revisar com IA
 
 Em **Analisar seleção com OpenAI**, escolha até 20 linhas da prévia. Compare a interpretação com a evidência, confira ambiguidades e selecione o que quer usar. A análise pode apontar mensagens relacionadas a movimentos, propor mudanças em tarefas e sugerir uma conta a conciliar. Os campos originais do movimento permanecem intactos. **Usar na prévia** altera apenas as sugestões. **Importar seleção** cria itens para revisar. Cada alteração da obra ainda depende de confirmação.
 
@@ -86,12 +93,12 @@ Em **Analisar seleção com OpenAI**, escolha até 20 linhas da prévia. Compare
 | Gerar plano com OpenAI | Descrição e data de referência. |
 | Consultar com OpenAI | Pergunta, data, até 100 tarefas com datas e progresso, até 100 identificações e nomes de materiais, totais financeiros e previsão de 30 dias. |
 | Analisar relato de campo | Texto, data, anexo selecionado e o mesmo recorte de tarefas e materiais, sem o resumo financeiro. |
-| Transcrever áudio | Gravação escolhida. Na análise de campo, a transcrição também segue para interpretação. |
+| Transcrever áudio (apenas API anterior) | Gravação escolhida. Na análise de campo, a transcrição também segue para interpretação. |
 
-O servidor aceita anexos de até 12 MB. O processamento de texto, imagens e PDF usa a Responses API com `store: false`, sem ferramentas e com validação local da resposta. A transcrição usa `gpt-transcribe`. Respostas incompletas ou fora do formato previsto são descartadas. Revise o conteúdo mesmo se o formato for válido. A opção local continua disponível em caso de falha externa.
+O servidor aceita anexos de até 12 MB. O processamento de texto, imagens e PDF usa a Responses API com `store: false`, sem ferramentas e com validação local da resposta. O plano ChatGPT usa respostas em fluxo e exige confirmação de conclusão. Respostas incompletas ou fora do formato previsto são descartadas. Revise o conteúdo mesmo se o formato for válido. A opção local continua disponível em caso de falha externa.
 
 Consulte os guias da OpenAI para [saídas estruturadas](https://developers.openai.com/api/docs/guides/structured-outputs), [arquivos](https://developers.openai.com/api/docs/guides/file-inputs), [imagens](https://developers.openai.com/api/docs/guides/images-vision) e [transcrição](https://developers.openai.com/api/docs/guides/speech-to-text).
 
 ## Verificação
 
-Os testes de conexões, pareamento, Saldo e análise em `tests/` usam dados inventados, programas simulados e respostas falsas da API. O cenário `e2e/connections.spec.ts` simula o pareamento, o vínculo de um participante de grupo, a seleção de conta e a revisão com IA em uma instalação privada isolada. O cenário `e2e/intelligence.spec.ts` usa o Chromium em uma demonstração local e cobre uma obra nova até a conciliação. Essas verificações não comprovam acesso, compatibilidade da versão instalada ou qualidade das respostas em contas reais. Valide separadamente, com autorização, em uma amostra pequena antes de adotar na empresa.
+Os testes de conexões, pareamento, Saldo e análise em `tests/` usam dados inventados, programas simulados e respostas falsas da API. O cenário `e2e/connections.spec.ts` simula o pareamento, o vínculo de um participante de grupo, a seleção de conta, o login ChatGPT, a escolha de modelo e a revisão com IA em uma instalação privada isolada. O cenário `e2e/intelligence.spec.ts` usa o Chromium em uma demonstração local e cobre uma obra nova até a conciliação. Essas verificações não comprovam acesso, compatibilidade da versão instalada ou qualidade das respostas em contas reais. Valide separadamente, com autorização, em uma amostra pequena antes de adotar na empresa.

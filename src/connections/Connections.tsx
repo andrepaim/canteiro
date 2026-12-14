@@ -3,13 +3,22 @@ import { useEffect, useState } from "react";
 import type { ModuleProps } from "../domain/types.ts";
 import { api, explain, type Options } from "../intelligence/fields.tsx";
 import { Badge, Field } from "../ui/common.tsx";
+import { ChatGPT } from "./ChatGPTPanel.tsx";
+import type { PlanView } from "./chatgpt.ts";
 import { Links, sampleAccount } from "./Directory.tsx";
 import type { Account } from "./model.ts";
 import { Pairing } from "./Pairing.tsx";
 import { SaldoPanel } from "./SaldoPanel.tsx";
 import "./connections.css";
 
-type Config = Options & { demo: boolean; configured: boolean; saved: boolean; modelName: string; aiEnabled: boolean };
+type Config = Options & {
+  demo: boolean;
+  configured: boolean;
+  saved: boolean;
+  modelName: string;
+  aiEnabled: boolean;
+  chatgpt?: PlanView;
+};
 type Wa = { readOnly: boolean; connected: boolean; problem?: string; syncedAt?: string };
 const cards = [
   { name: "WhatsApp", icon: MessageCircle, description: "Grupos e contatos" },
@@ -162,19 +171,6 @@ export function Connections(props: ModuleProps) {
       wait(false);
     }
   }
-  async function test() {
-    wait(true);
-    fail("");
-    notify("");
-    try {
-      await api("test", {});
-      notify("A OpenAI reconheceu a chave e o modelo. Nenhum dado da obra foi enviado.");
-    } catch (e) {
-      fail(explain(e));
-    } finally {
-      wait(false);
-    }
-  }
   const demo = state?.demo;
   function enabled(service: Service) {
     return service === "OpenAI" ? state?.aiEnabled : state?.[service];
@@ -182,7 +178,7 @@ export function Connections(props: ModuleProps) {
   function status(service: Service) {
     if (demo) return service === "OpenAI" ? "Modo local" : "Exemplo";
     if (!enabled(service)) return "Desativado";
-    if (service === "OpenAI") return state?.model ? "Configurado" : "Configurar";
+    if (service === "OpenAI") return state?.usingPlan ? "Conectado" : state?.model ? "Configurado" : "Configurar";
     const data = service === "WhatsApp" ? wa : saldo;
     return data
       ? service === "WhatsApp" && wa?.problem === "archive-unavailable"
@@ -264,7 +260,7 @@ export function Connections(props: ModuleProps) {
                     ? "Use o arquivo local do wacli. O Canteiro não envia mensagens."
                     : selected === "Saldo"
                       ? "Leia o extrato do Saldo. Nenhuma ação movimenta dinheiro."
-                      : "A chave fica no servidor. Cada análise externa depende de autorização."}
+                      : "Conecte a conta ChatGPT da empresa. A análise externa é opcional."}
                 </p>
               </div>
               {!demo && (
@@ -283,7 +279,7 @@ export function Connections(props: ModuleProps) {
                   ? "Busque os exemplos abaixo para associar contatos à equipe e grupos à obra."
                   : selected === "Saldo"
                     ? "Escolha uma conta fictícia para testar o fluxo de importação."
-                    : "Na instalação privada, salve a chave, escolha o modelo e teste a conexão. Aqui o assistente usa apenas regras locais."}
+                    : "Na instalação privada, entre com o ChatGPT e escolha um modelo do seu plano. Aqui o assistente usa apenas regras locais."}
               </p>
             ) : !enabled(selected) ? (
               <p className="muted">
@@ -291,7 +287,7 @@ export function Connections(props: ModuleProps) {
                   ? "Ao ativar, o Canteiro verifica a sessão padrão do wacli no servidor. Se precisar, vincule o telefone com um QR Code ou código de pareamento."
                   : selected === "Saldo"
                     ? "Ative para verificar o perfil local do Saldo e configurar a sincronização com a Pluggy."
-                    : "Ative para configurar uma chave de API. O modo local continua disponível."}
+                    : "Ative para entrar com o ChatGPT. O modo local continua disponível."}
               </p>
             ) : (
               <>
@@ -339,76 +335,32 @@ export function Connections(props: ModuleProps) {
                   </>
                 )}
                 {selected === "Saldo" && <SaldoPanel onChange={reload} />}
-                {selected === "OpenAI" && (
-                  <form
-                    className="form-grid"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const form = e.currentTarget,
-                        data = new FormData(form);
-                      if (
-                        await save(
-                          { action: "credentials", key: data.get("key") || undefined, model: data.get("model") },
-                          "Configuração salva.",
-                        )
-                      )
-                        form.reset();
-                    }}
-                  >
-                    <Field
-                      label="Chave de API"
-                      hint={
-                        state.saved
-                          ? "Chave salva nesta instalação."
-                          : state.configured
-                            ? "Chave definida no servidor."
-                            : "Nunca compartilhe a chave por mensagem."
-                      }
-                    >
-                      <input
-                        name="key"
-                        type="password"
-                        required={!state.configured}
-                        autoComplete="new-password"
-                        placeholder={state.configured ? "Deixe em branco para manter" : "Chave da OpenAI"}
-                      />
-                    </Field>
-                    <Field label="Modelo" hint="Use um modelo com respostas estruturadas.">
-                      <input
-                        name="model"
-                        required
-                        key={state.modelName}
-                        defaultValue={state.modelName}
-                        placeholder="ID do modelo"
-                      />
-                    </Field>
-                    <div className="actions full">
-                      <button className="btn primary" disabled={busy}>
-                        Salvar configuração
-                      </button>
-                      {state.model && (
-                        <button type="button" disabled={busy} className="btn" onClick={test}>
-                          Testar acesso salvo
-                        </button>
-                      )}
-                      {state.saved && (
+                {selected === "OpenAI" && !state.chatgpt && (
+                  <p role="alert">Reinicie o servidor do Canteiro e atualize a página para entrar com o ChatGPT.</p>
+                )}
+                {selected === "OpenAI" && state.chatgpt && (
+                  <>
+                    {state.configured && (
+                      <p className="muted">
+                        Sua configuração anterior de API está ativa com {state.modelName}. Ao entrar com o ChatGPT, as
+                        consultas passam a usar exclusivamente o plano conectado.
+                      </p>
+                    )}
+                    <ChatGPT state={state.chatgpt} reload={async () => update(await api<Config>("settings"))} />
+                    {state.saved && (
+                      <div>
                         <button
-                          type="button"
+                          className="btn small danger"
                           disabled={busy}
-                          className="btn danger"
                           onClick={() =>
-                            remove ? save({ action: "remove" }, "Credenciais locais removidas.") : confirm(true)
+                            remove ? save({ action: "remove" }, "Chave anterior removida.") : confirm(true)
                           }
                         >
-                          {remove ? "Confirmar remoção" : "Remover chave"}
+                          {remove ? "Confirmar remoção" : "Remover chave anterior"}
                         </button>
-                      )}
-                    </div>
-                    <small className="full">
-                      O teste consulta o acesso ao modelo salvo. A análise de mensagens, anexos e movimentos é opcional
-                      e pode gerar cobrança.
-                    </small>
-                  </form>
+                      </div>
+                    )}
+                  </>
                 )}
               </>
             )}

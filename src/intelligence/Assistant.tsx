@@ -222,30 +222,32 @@ function Plan(props: Props) {
         </div>
         {options.model && (
           <>
-            <details>
-              <summary>Transcrever áudio da obra</summary>
-              {audio.length ? (
-                <div className="stack">
-                  <Field label="Gravação">
-                    <select value={fileId} onChange={(e) => select(e.target.value)}>
-                      <option value="">Escolha um áudio</option>
-                      {audio.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <button className="btn" type="button" disabled={busy || !fileId} onClick={() => generate(true)}>
-                    Enviar áudio à OpenAI e transcrever
+            {!options.usingPlan && (
+              <details>
+                <summary>Transcrever áudio da obra</summary>
+                {audio.length ? (
+                  <div className="stack">
+                    <Field label="Gravação">
+                      <select value={fileId} onChange={(e) => select(e.target.value)}>
+                        <option value="">Escolha um áudio</option>
+                        {audio.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <button className="btn" type="button" disabled={busy || !fileId} onClick={() => generate(true)}>
+                      Enviar áudio à OpenAI e transcrever
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" className="btn" onClick={() => go("documents")}>
+                    Adicionar áudio em Arquivos
                   </button>
-                </div>
-              ) : (
-                <button type="button" className="btn" onClick={() => go("documents")}>
-                  Adicionar áudio em Arquivos
-                </button>
-              )}
-            </details>
+                )}
+              </details>
+            )}
             <label className="ai-check">
               <input type="checkbox" checked={remote} disabled={busy} onChange={(e) => enable(e.target.checked)} />
               Enviar a descrição à OpenAI para gerar o plano.
@@ -254,7 +256,13 @@ function Plan(props: Props) {
         )}
         {error && <p role="alert">{error}</p>}
         <div className="row">
-          <small>{remote ? "A consulta pode gerar cobrança." : "Cálculo local com preços ilustrativos."}</small>
+          <small>
+            {remote
+              ? options.usingPlan
+                ? "Usa seu plano ChatGPT ou créditos."
+                : "A consulta pode gerar cobrança."
+              : "Cálculo local com preços ilustrativos."}
+          </small>
           <button className="btn primary" disabled={busy || !description.trim()} type="submit">
             {busy ? "Processando…" : "Gerar plano"} <ArrowRight />
           </button>

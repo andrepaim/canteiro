@@ -32,14 +32,23 @@ it("keeps credentials across restarts, outside workspace state, events and proje
       expect(result.statusCode).toBe(200);
       expect(result.body).not.toContain(secret);
     };
-    await save("/api/ai/settings", { action: "credentials", model: "test-model", key: secret });
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/ai/settings",
+          headers: auth,
+          payload: { action: "credentials", model: "test-model", key: secret },
+        })
+      ).statusCode,
+    ).toBe(400);
     await save("/api/ai/settings", { action: "toggle", service: "Saldo", enabled: true });
     await save("/api/ai/saldo/credentials", { clientId: "fixture", clientSecret: secret, itemIds: ["fake-item"] });
     await app.close();
     app = await buildApp(opts);
     const logged = await login(app);
     const settings = await app.inject({ url: "/api/ai/settings", headers: logged });
-    expect(settings.json()).toMatchObject({ saved: true, model: true, modelName: "test-model", Saldo: true });
+    expect(settings.json()).toMatchObject({ saved: false, Saldo: true });
     expect(settings.body).not.toContain(secret);
     expect((await app.inject({ url: "/api/workspace", headers: logged })).body).not.toContain(secret);
     const backup = execFileSync(process.execPath, ["src/server/backup.ts"], {
@@ -66,7 +75,7 @@ it("keeps demo services off even if the server has credentials", async () => {
       modelName: "",
       configured: false,
     });
-    for (const path of ["settings", "test", "wa/start", "directory", "saldo/sync", "analyze"]) {
+    for (const path of ["settings", "chatgpt/start", "wa/start", "directory", "saldo/sync", "analyze"]) {
       const r = await app.inject({
         method: "POST",
         url: "/api/ai/" + path,

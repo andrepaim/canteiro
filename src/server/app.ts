@@ -234,7 +234,7 @@ export async function buildApp(options: Options) {
   });
   const config = settings(options.file);
   app.addHook("onClose", async () => config.close());
-  await register(app, { get: db.read, today, send, readFile, demo, config, owner: cookie });
+  await register(app, { get: db.read, today, send, readFile, demo, config, local: !origin, owner: cookie });
   if (options.dist && existsSync(options.dist)) await app.register(serveStatic, { root: options.dist });
   return app;
 }

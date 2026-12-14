@@ -120,7 +120,7 @@ function Selection({ project, items, onResult }: Props) {
           </p>
           <label className="ai-check">
             <input type="checkbox" checked={consent} disabled={busy} onChange={(e) => allow(e.target.checked)} />
-            Autorizo o envio dessa seleção à OpenAI. Pode haver cobrança.
+            Autorizo o envio dessa seleção à OpenAI. A consulta usa o plano ou os créditos da conta conectada.
           </label>
           <div>
             <button type="button" className="btn small" disabled={!consent || busy} onClick={run}>
