@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,4 +56,34 @@ it("isolates files, expiring links, revocations and sessions", () => {
   db.logout(sid);
   expect(db.valid(sid, 1)).toBe(false);
   db.close();
+});
+
+it("backs up a live WAL database with documents and history and drops access credentials from the copy", () => {
+  const root = mkdtempSync(join(tmpdir(), "canteiro-snapshot-"));
+  try {
+    const db = archive(join(root, "canteiro.sqlite"), () => start);
+    const token = db.issue("x", 100),
+      session = db.session(100);
+    db.change(action, (w) => {
+      w.business = "Saved";
+      db.put("x", "f", "fixture", "text/plain", Buffer.from("doc"));
+      return "x";
+    });
+    const copy = execFileSync(process.execPath, ["src/server/backup.ts"], {
+      env: { CANTEIRO_DATA: root },
+      encoding: "utf8",
+    }).trim();
+    expect(db.resolve(token, 1)).toBe("x");
+    expect(db.valid(session, 1)).toBe(true);
+    db.close();
+    const restored = archive(copy, () => start);
+    expect(restored.read()).toEqual({ ...start, business: "Saved", revision: 1 });
+    expect(restored.events()).toHaveLength(1);
+    expect(restored.file("x", "f")?.bytes.toString()).toBe("doc");
+    expect(restored.resolve(token, 1)).toBeUndefined();
+    expect(restored.valid(session, 1)).toBe(false);
+    restored.close();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

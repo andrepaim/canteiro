@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { expect, it } from "vitest";
 import { brl, cents, day, distance, isoDate, label, money, shift } from "../src/domain/common.ts";
 import { portal } from "../src/domain/portal.ts";
+import { applyOwner } from "../src/domain/workspace.ts";
 import { apply } from "../src/site/model.ts";
 import { fixture } from "./fixture.ts";
 
@@ -79,6 +80,7 @@ it("serializes only the explicit public projection, including selected attachmen
       files: [published ? "public" : "hidden"],
     });
   }
+  p.site.notes.reverse();
   const report = portal(p, "Empresa");
   expect(report).toMatchObject({
     business: "Empresa",
@@ -93,10 +95,34 @@ it("serializes only the explicit public projection, including selected attachmen
   });
   expect(report.phases[0]).toEqual({ name: "Demolição", start: p.start, end: shift(p.start, 7), progress: 100 });
   expect(report.notes).toEqual(
-    p.site.notes.filter((n) => n.published).map(({ day, text, next, files }) => ({ day, text, next, files })),
+    p.site.notes
+      .filter((n) => n.published)
+      .reverse()
+      .map(({ day, text, next, files }) => ({ day, text, next, files })),
   );
   expect(report.warranties).toEqual([
     { title: "Manual", provider: "Equipe", until: "2027-01-01", reminder: "2026-12-01", files: ["public"] },
   ]);
   expect(report.files).toEqual([{ id: "public", name: "public.jpg", mime: "image/jpeg" }]);
+});
+it("withdraws a stale quote when the project or business heading changes", () => {
+  const ctx = fixture();
+  const apply = (type: string, data: unknown) => applyOwner(ctx.workspace, ctx.project.id, type, data, ctx);
+  apply("finance.line.add", {
+    name: "Pintura",
+    mode: "fixed",
+    quantity: 1,
+    unit: "sala",
+    unitCost: 200,
+    unitPrice: 300,
+  });
+  const propose = () => apply("finance.propose", { terms: "Na entrega", due: ctx.project.end });
+  propose();
+  apply("project.edit", { ...ctx.project, name: "Nova obra" });
+  expect(ctx.project.finance.proposals.at(-1)?.status).toBe("Substituída");
+  propose();
+  apply("workspace.edit", { business: "Empresa 2", opening: 0 });
+  expect(ctx.project.finance.proposals.at(-1)?.status).toBe("Substituída");
+  ctx.project.site.handoverDay = ctx.today;
+  expect(() => apply("project.edit", { ...ctx.project, start: shift(ctx.today, 1) })).toThrow(/depois da entrega/);
 });

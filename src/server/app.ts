@@ -38,7 +38,8 @@ function fileType(bytes: Buffer) {
 type Options = { file: string; demo: boolean; password: string; origin?: string; dist?: string; clock?: () => number };
 export async function buildApp(options: Options) {
   const { demo, password, origin } = options;
-  if (!demo && password.length < 12) throw Error("Defina uma senha com pelo menos 12 caracteres.");
+  if (!demo && (password.trim().length < 12 || password.length > 1024))
+    throw Error("Defina uma senha com pelo menos 12 caracteres.");
   const app = Fastify({ logger: false, bodyLimit: 3 * 1024 * 1024, requestTimeout: 90000 });
   const time = options.clock ?? Date.now;
   const today = () => dayIn(new Date(time()).toISOString(), jobTimeZone);
@@ -119,9 +120,12 @@ export async function buildApp(options: Options) {
   function send(projectId: string, revision: number, type: string, data: unknown, key: string = randomUUID()) {
     const stamp = clock();
     return run(() =>
-      db.change({ revision, key, type, id: projectId, actor: "owner", now: stamp.now }, (w) =>
-        applyOwner(w, projectId, type, data, stamp),
-      ),
+      db.change({ revision, key, type, id: projectId, actor: "owner", now: stamp.now }, (w) => {
+        const previous = type === "project.edit" ? getProject(w, projectId).client : undefined;
+        const result = applyOwner(w, projectId, type, data, stamp);
+        if (previous !== undefined && previous !== getProject(w, projectId).client) db.revoke(projectId);
+        return result;
+      }),
     );
   }
   app.post("/api/command", async (req) => {
@@ -130,12 +134,15 @@ export async function buildApp(options: Options) {
     return { ...state(), selected };
   });
   app.post("/api/share", async (req) => {
-    const { id, days } = z.object({ id: label, days: z.number().int().min(0).max(90) }).parse(req.body);
+    const { id, days, revision } = z
+      .object({ id: label, revision: z.number().int().nonnegative(), days: z.number().int().min(0).max(90) })
+      .parse(req.body);
     run(() => getProject(db.read(), id));
     if (days === 0) {
       db.revoke(id);
       return { ok: true };
     }
+    if (db.read().revision !== revision) throw new Refusal("Atualize a prévia antes de compartilhar.", 409);
     const token = db.issue(id, time() + days * 86400000);
     return { token };
   });

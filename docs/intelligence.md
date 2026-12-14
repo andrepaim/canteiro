@@ -34,7 +34,7 @@ pix-exemplo-10;2026-04-20;1.250,00;Cliente exemplo;Sinal
 compra-exemplo-11;2026-04-20;-89,90;Loja exemplo;Argamassa
 ```
 
-A prévia sugere a obra a partir de nome, cliente, endereço e valores em aberto. Uma indicação de outra obra deixa a linha desmarcada. Para importá-la no destino correto, troque de obra e consulte novamente. A sugestão de vínculo considera sentido, valor exato e contraparte. Confira o vínculo manualmente, especialmente se duas contas tiverem o mesmo valor. Confirme recebimentos de material somente se chegou todo o saldo pendente. Para entrega parcial, use **Materiais**.
+A prévia sugere a obra a partir de nome, cliente, endereço e correspondências financeiras com a mesma contraparte. Uma indicação de outra obra deixa a linha desmarcada. Para importá-la no destino correto, troque de obra e consulte novamente. A sugestão de vínculo prioriza baixas manuais da mesma data, sentido, valor e contraparte, inclusive em contas já quitadas. Se não houver baixa manual compatível, busca uma conta aberta da mesma contraparte com o mesmo sentido e saldo exato. Confira o vínculo manualmente, especialmente se duas contas tiverem o mesmo valor. Confirme recebimentos de material somente se chegou todo o saldo pendente. Para entrega parcial, use **Materiais**.
 
 O ID bancário vincula o movimento em toda a empresa. Preserve o ID original quando alternar entre importação manual e conector. Alterar esse ID pode fazer um lançamento parecer novo. A revisão mantém valor, sentido, data e identificação do extrato. Uma baixa manual compatível pode receber o vínculo durante a conciliação. Dados incompatíveis devem ser recusados. A recusa fica no histórico e impede reimportação na mesma obra. Uma mensagem de WhatsApp ou comprovante não gera baixa bancária.
 

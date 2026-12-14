@@ -285,7 +285,11 @@ export function Preview({ state, project: p, refresh }: ModuleProps & { state: S
     try {
       fail("");
       copy(false);
-      const { token } = await request<{ token?: string }>("share", { days, id: p.id });
+      const { token } = await request<{ token?: string }>("share", {
+        days,
+        id: p.id,
+        revision: state.workspace.revision,
+      });
       set(token ? location.origin + "/#cliente/" + token : "");
       await refresh();
     } catch (e) {

@@ -1,0 +1,83 @@
+<div align="center">
+  <img src="public/marca.svg" width="84" height="84" alt="Canteiro">
+  <h1>Canteiro</h1>
+  <p><strong>How much of the renovation is done, what did it cost, and what is still owed?</strong></p>
+  <p>Plan a renovation, price the work, run the site and give the client a private progress report.</p>
+  <p>
+    <a href="https://github.com/andrepaim/canteiro/actions/workflows/ci.yml"><img src="https://github.com/andrepaim/canteiro/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build, tests and mutation testing"></a>
+    <img src="https://img.shields.io/badge/Node.js-22.23.1-19654A" alt="Tested with Node.js 22.23.1">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-172936" alt="MIT license"></a>
+  </p>
+  <p><a href="#try-the-demo"><strong>Try the demo</strong></a> · <a href="docs/usage.md">Guia em português</a> · <a href="docs/deployment.md">Install and back up</a> · <a href="docs/development.md">Development</a></p>
+</div>
+
+The tiling supplier is late. The client wants a bathroom niche. The crew needs a decision by Friday. You have received **R$ 52.108,56** and finished **42%** of the work. Can you approve the next purchase?
+
+![Reforma em Pinheiros showing progress, actual costs, receipts, expected margin, six phases and a late tile order.](screenshots/pinheiros.png)
+
+Open **Financeiro** to see what has actually left the account. The contractor has paid R$ 42.242,00, leaving R$ 9.866,56 of this job’s receipts. The R$ 46.200,00 of work and materials already used measures a different thing. Some costs are still unpaid, and the client still owes R$ 2.600,00 for a reimbursable expense.
+
+Canteiro is a Brazilian Portuguese web app for renovation contractors. It is the first standalone product built on [Work Ledger](https://github.com/andrepaim/work-ledger). It reuses the payment ledger and read-only connectors, with its own interface, server and database. All examples and screenshots here use invented projects.
+
+## See Canteiro in action
+
+### Plan and price the work
+
+Create a job and describe it in **Assistente → Criar plano**. Try *Reformar a cozinha de 12 m², trocar o revestimento, revisar a elétrica e pintar*. Review the proposed sequence, quantities, crew rates and costs before applying the plan. Assign tasks, compare supplier quotes and set the selling price for each phase. Print a client proposal while keeping internal costs private.
+
+### Check what is due by Friday
+
+Ask **O que vence até sexta?** to find upcoming work, late reimbursements and payments coming due. Open the underlying records to settle a bill or change a date. Use **Minhas obras** for the 30-day view across jobs.
+
+![The local assistant lists deadlines, overdue expenses and crew payments through Friday.](screenshots/assistant.png)
+
+### Turn messages and bank entries into reviewed changes
+
+A message says the electrical work is 80% complete. Another requests a shelf. **Caixa de entrada** shows the original evidence next to the suggested update. Review, correct or decline each suggestion. The shelf starts as a draft change order. The contract price changes only after approval.
+
+![Two example WhatsApp messages awaiting review in the contractor inbox.](screenshots/inbox.png)
+
+The local assistant uses rules and recorded amounts. Optional OpenAI support can interpret a brief, a question or selected site evidence. Optional WhatsApp and Saldo imports read a selected period through local command-line tools. Canteiro never sends messages or initiates transfers. [Review the data flow and setup](docs/intelligence.md).
+
+### Take the diary to the site and share the result
+
+<p align="center">
+  <img src="screenshots/phone.png" width="31%" alt="Contractor dashboard on a phone">
+  <img src="screenshots/diary.png" width="31%" alt="Diary with separate private and published entries">
+  <img src="screenshots/client.png" width="31%" alt="Client report showing the price, balance and a proposed change">
+</p>
+
+Attach photos, publish selected entries and give the client a time-limited link. The client can approve a specific proposal or change version. In the demo, approving the niche adds R$ 2.850,00 and three days. The original proposal stays available. At handover, record acceptance, outstanding repairs, manuals, warranty dates and follow-up visits.
+
+## Try the demo
+
+Use Node.js 22.23.1 and npm. The demo needs no accounts or API keys.
+
+```bash
+git clone https://github.com/andrepaim/canteiro.git
+cd canteiro
+npm ci
+npm run build
+npm run demo
+```
+
+Open [127.0.0.1:4331](http://127.0.0.1:4331). Choose **Área do cliente → Gerar link → Abrir como cliente** to try both sides of a decision. Refresh the contractor view to see the updated totals. Stop the server to discard demo data.
+
+For an empty, persistent workspace, run `npm start` and open [127.0.0.1:4330](http://127.0.0.1:4330). Use the password displayed in the terminal or configure `CANTEIRO_PASSWORD`. Data stays under `~/.canteiro` by default. The server listens on loopback. External client access requires an HTTPS deployment. **Anyone holding a client link can read and decide on that project.**
+
+## Guides
+
+| I want to… | Read |
+| --- | --- |
+| Walk through a full renovation in Portuguese | [Da primeira obra à entrega](docs/usage.md) |
+| Schedule people, order materials and record partial deliveries | [Planejamento, equipe e materiais](docs/planning.md) |
+| Build a quote, manage changes and reconcile a payment | [Orçamento, adicionais e caixa](docs/finance.md) |
+| Try a brief or review a chat, statement, photo or voice note | [Assistente e caixa de entrada](docs/intelligence.md) |
+| Host the client view, manage access or restore a backup | [Instalação e operação](docs/deployment.md) |
+| Understand the architecture and reproduce CI | [Development](docs/development.md) · [Delivery plan](docs/PLAN.md) |
+
+The automated suite uses local fixtures. Before relying on the estimates or reconciliation, compare the results with one closed week of your own records. See the [pilot checklist](docs/usage.md#piloto).
+
+## License
+
+[MIT](LICENSE). The [pinned Work Ledger sources](vendor/work-ledger/README.md) retain their upstream license.

@@ -124,6 +124,12 @@ function Editor({ p, close, send, today }: { p?: Project; close: () => void; sen
             />
           </Field>
         </div>
+        {p && (
+          <small className="full">
+            Mudar o cliente revoga o link de acesso. Mudanças de nome, cliente, endereço ou datas exigem republicar
+            propostas em análise.
+          </small>
+        )}
         <div className="full dialog-actions">
           <button className="btn primary">{p ? "Salvar alterações" : "Criar obra"}</button>
         </div>
@@ -147,18 +153,18 @@ export function Owner({
   const p = w.projects.find((o) => o.id === id) ?? w.projects[0];
   const page: Page =
     tab && Object.hasOwn(menu, tab) && (p || tab === "settings") ? (tab as Page) : p ? "summary" : "portfolio";
-  const [edit, editing] = useState<"new" | "edit">(),
+  const [edit, editing] = useState<string>(),
     [drawer, open] = useState(false),
     [error, fail] = useState(""),
     [saved, notify] = useState("");
   const busy = useRef(false);
   const count = p ? pending(p) : 0;
   useEffect(() => {
-    document.title = menu[page][0] + " · Canteiro";
+    document.title = [menu[page][0], p?.name, "Canteiro"].filter(Boolean).join(" · ");
     open(false);
     fail("");
     editing(undefined);
-  }, [page]);
+  }, [page, p?.name]);
   useEffect(() => {
     if (saved) {
       const timer = setTimeout(() => notify(""), 2400);
@@ -239,7 +245,7 @@ export function Owner({
   function content() {
     if (page === "settings") return <Settings state={state} send={send} />;
     if (page === "portfolio" || !p) return <Portfolio state={state} go={go} create={() => editing("new")} />;
-    if (page === "summary") return <Dashboard {...props} edit={() => editing("edit")} />;
+    if (page === "summary") return <Dashboard {...props} edit={() => editing(p.id)} />;
     if (["team", "materials", "plan", "schedule"].includes(page)) return <Plan {...props} />;
     if (["budget", "changes", "finance", "history"].includes(page)) return <Finance {...props} />;
     if (["assistant", "inbox"].includes(page)) return <Intelligence {...props} />;
@@ -340,8 +346,14 @@ export function Owner({
           </nav>
         )}
       </div>
-      {edit && (
-        <Editor p={edit === "edit" ? p : undefined} today={today} send={send} close={() => editing(undefined)} />
+      {edit && (edit === "new" || edit === p?.id) && (
+        <Editor
+          key={edit}
+          p={edit !== "new" ? p : undefined}
+          today={today}
+          send={send}
+          close={() => editing(undefined)}
+        />
       )}
       {error ? (
         <div role="alert" className="toast no-print error">

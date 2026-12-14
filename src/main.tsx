@@ -1,3 +1,4 @@
+import "./ui/validation.ts";
 import "./ui/base.css";
 import "./ui/shell.css";
 import { lazy, Suspense, useEffect, useState } from "react";

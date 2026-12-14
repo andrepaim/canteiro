@@ -13,6 +13,8 @@ test("cria plano local, importa, corrige e recusa sugestões sem duplicar lança
   await modal.locator('[name="client"]').fill("Bruna Alves");
   await button("Criar obra").click();
   await button("Criar com o assistente").click();
+  await expect(page.getByLabel("Descrição da reforma")).toBeVisible();
+  await main.locator(".tabs").getByRole("button", { name: "Perguntar" }).click();
   await button("O que vence até sexta?").click();
   await expect(main).toContainText("inclui atrasos");
   await button("Criar plano").click();

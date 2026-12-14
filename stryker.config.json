@@ -8,7 +8,7 @@
  "timeoutMS":30000,
  "mutate":["src/domain/portal.ts","src/domain/common.ts"],
  "reporters":["clear-text","progress","json"],
- "thresholds":{"high":100,"low":90,"break":90},
+ "thresholds":{"high":100,"low":100,"break":100},
  "ignorePatterns":["dist","test-results","playwright-report","docs"],
  "cleanTempDir":"always"
 }

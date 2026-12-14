@@ -186,16 +186,18 @@ function Control({ project: p }: ModuleProps) {
   const rows = [...phases(p), { id: "", name: "Geral" }]
     .map((t) => {
       const local = costs.filter((c) => c.phaseId === t.id);
-      const estimate = quoteTotals(current.lines.filter((l) => l.phaseId === t.id)).cost;
+      const { cost: estimate, price, margin } = quoteTotals(current.lines.filter((l) => l.phaseId === t.id));
       return {
         id: t.id,
         name: t.name,
         estimate,
+        price,
+        margin,
         committed: total(local.map((c) => Math.max(c.committed, c.actual))),
         actual: total(local.map((c) => c.actual)),
       };
     })
-    .filter((t) => t.estimate || t.committed || t.actual);
+    .filter((t) => t.price || t.estimate || t.committed || t.actual);
   return (
     <section className="card stack">
       <div>
@@ -226,7 +228,9 @@ function Control({ project: p }: ModuleProps) {
             <thead>
               <tr>
                 <th>Etapa</th>
-                <th>Orçado</th>
+                <th>Preço de venda</th>
+                <th>Custo orçado</th>
+                <th>Margem orçada</th>
                 <th>Comprometido</th>
                 <th>Realizado</th>
               </tr>
@@ -235,7 +239,11 @@ function Control({ project: p }: ModuleProps) {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td>{r.name}</td>
-                  <td data-label="Orçado">{brl(r.estimate)}</td>
+                  <td data-label="Preço de venda">{brl(r.price)}</td>
+                  <td data-label="Custo orçado">{brl(r.estimate)}</td>
+                  <td data-label="Margem orçada" className={r.margin < 0 ? "negative" : ""}>
+                    {r.price ? pct(r.margin) : "—"}
+                  </td>
                   <td data-label="Comprometido" className={r.committed > r.estimate ? "negative" : ""}>
                     {brl(r.committed)}
                   </td>
@@ -247,7 +255,8 @@ function Control({ project: p }: ModuleProps) {
         </div>
       )}
       <small className="muted">
-        Adicionais aprovados entram no total da obra. Previsão de desembolso próprio restante de {brl(s.remaining)}.
+        Adicionais aprovados entram no total da obra, sem distribuição por etapa. Previsão de desembolso próprio
+        restante de {brl(s.remaining)}.
       </small>
     </section>
   );

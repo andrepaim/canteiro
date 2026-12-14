@@ -129,10 +129,44 @@ export function accounts(p: Project): Account[] {
   }
   return result.sort((a, b) => a.due.localeCompare(b.due));
 }
-export function targets(p: Project) {
-  return accounts(p)
-    .filter((a) => a.open > 0)
-    .map(({ id, name, party, open, direction }) => ({ id, name, party, open, direction }));
+type Movement = Pick<Payment, "party" | "day" | "direction" | "amount">;
+
+function partyKey(name: string) {
+  const key = name.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ");
+  return key === "sem identificacao" || !/[\p{L}\p{N}]/u.test(key) ? "" : key;
+}
+
+function manualMatches(p: Project, movement: Movement, targetId?: string) {
+  const party = partyKey(movement.party);
+  if (!party) return [];
+  return active(p).filter(
+    (t) =>
+      !t.sourceId &&
+      t.direction === movement.direction &&
+      t.day === movement.day &&
+      t.amount === movement.amount &&
+      (!targetId || t.targetId === targetId) &&
+      partyKey(t.party) === party,
+  );
+}
+
+// The ordinary picker lists open accounts. A bank preview must first consider
+// payments already recorded by hand, even when their accounts have been settled.
+export function targets(p: Project, movement?: Movement) {
+  const all = accounts(p);
+  let candidates = all.filter((a) => a.open > 0);
+  if (movement) {
+    const manual = manualMatches(p, movement);
+    if (manual.length > 1) return [];
+    const party = partyKey(movement.party);
+    candidates = manual.length
+      ? all.filter((a) => a.id === manual[0].targetId)
+      : candidates.filter(
+          (a) =>
+            party && a.direction === movement.direction && a.open === movement.amount && partyKey(a.party) === party,
+        );
+  }
+  return candidates.map(({ id, name, party, open, direction }) => ({ id, name, party, open, direction }));
 }
 
 export function summary(p: Project) {
@@ -258,19 +292,14 @@ export function post(ctx: Context, input: unknown, sourceId = "") {
     sourceId = parse(z.string().trim().min(1).max(512), sourceId);
     if (ctx.workspace.projects.some((other) => other.finance.payments.some((t) => t.sourceId === sourceId)))
       throw new Error("Movimento já conferido nesta empresa.");
-    const matches = active(p).filter(
-      (t) =>
-        !t.sourceId &&
-        t.direction === data.direction &&
-        t.day === data.day &&
-        t.amount === data.amount &&
-        (!data.targetId || data.targetId === t.targetId),
-    );
+    const matches = manualMatches(p, data, data.targetId);
     if (matches.length > 1) throw new Error("Mais de uma baixa possível. Confira o vínculo antes de conciliar.");
     if (matches[0]) {
       matches[0].sourceId = sourceId;
       return;
     }
+    if (!data.targetId && targets(p, data).length > 1)
+      throw new Error("Há mais de uma conta compatível. Selecione o vínculo para confirmar.");
   }
   if (f.payments.length >= 10000) throw new Error("Limite de lançamentos da obra atingido.");
   let account = accounts(p).find((a) => a.id === data.targetId);

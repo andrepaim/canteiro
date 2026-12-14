@@ -44,7 +44,7 @@ it("a clean installation has no examples and needs a private password and same-o
 it("an expired, rotated or revoked guest capability cannot read owner data, and a client decision is versioned", async () => {
   const p: Project = (await read()).projects[0];
   const share = async (days: number) => ({
-    "x-canteiro-access": (await post("/api/share", { id: p.id, days })).json().token,
+    "x-canteiro-access": (await post("/api/share", { id: p.id, days, revision: 0 })).json().token,
     ...headers,
   });
   const old = await share(2);
@@ -124,7 +124,10 @@ it("authorizes every file read separately, including after unpublication", async
   const note = await cmd("site.note", 3, { text: "Vistoria", day: p.start, files: [id], published: true });
   expect(note.statusCode, note.body).toBe(200);
   const row = note.json().workspace.projects[0].site.notes.at(-1);
-  const guest = { "x-canteiro-access": (await post("/api/share", { id: p.id, days: 3 })).json().token, ...headers };
+  const guest = {
+    "x-canteiro-access": (await post("/api/share", { id: p.id, days: 3, revision: 4 })).json().token,
+    ...headers,
+  };
   const fetch = (url: string) => app.inject({ url, headers: guest });
   expect((await fetch("/api/files/" + p.id + "/" + id)).statusCode).toBe(401);
   expect((await fetch("/api/client/report")).body).not.toMatch(/privado.pdf|outra.pdf/);
@@ -132,4 +135,22 @@ it("authorizes every file read separately, including after unpublication", async
   for (const file of [secret, outside]) expect((await fetch("/api/client/files/" + file)).statusCode).toBe(404);
   expect((await cmd("site.publish", 4, { id: row.id, published: false })).statusCode).toBe(200);
   expect((await fetch("/api/client/files/" + id)).statusCode).toBe(404);
+});
+it("changing the client revokes the previous capability and stale previews cannot publish a new one", async () => {
+  const p: Project = (await read()).projects[0];
+  const input = { id: p.id, revision: 0, days: 7 };
+  const { token } = (await post("/api/share", input)).json();
+  const change = await post("/api/command", {
+    projectId: p.id,
+    revision: 0,
+    key: randomUUID(),
+    type: "project.edit",
+    data: { ...p, client: "Outra pessoa" },
+  });
+  expect(change.statusCode).toBe(200);
+  expect(change.json().links).toEqual([]);
+  expect(
+    (await app.inject({ url: "/api/client/report", headers: { ...headers, "x-canteiro-access": token } })).statusCode,
+  ).toBe(403);
+  expect((await post("/api/share", input)).statusCode).toBe(409);
 });

@@ -21,6 +21,7 @@ export function archive(file: string, create: () => Workspace) {
  CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, project TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS links (hash TEXT PRIMARY KEY, project TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL) STRICT;
+ DELETE FROM sessions;
  `);
   const read = () =>
     JSON.parse(db.prepare("SELECT content FROM workspace WHERE id=1").pluck().get() as string) as Workspace;

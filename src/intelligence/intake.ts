@@ -108,9 +108,8 @@ export function fromMovement(
   example = false,
 ): Candidate {
   const ref = (example ? "exemplo:" : "saldo:") + id.trim();
-  const matches = targets(p).filter((t) => t.direction === s.direction && t.open === s.amount);
-  const preferred = matches.filter((t) => normalized(t.party) === normalized(s.party));
-  const match = preferred.length === 1 ? preferred[0] : matches.length === 1 ? matches[0] : undefined;
+  const candidates = targets(p, s);
+  const match = candidates.length === 1 ? candidates[0] : undefined;
   const suggestion: Payment = { ...s, kind: "payment", sourceId: ref, ...(match ? { targetId: match.id } : {}) };
   const item = candidateSchema.safeParse({
     origin: example ? "Exemplo" : "Saldo",
@@ -155,7 +154,7 @@ export function probableProject(workspace: Workspace, item: Candidate) {
       let n =
         [p.client, p.name, p.address].filter((key) => key.trim().length >= 3 && text.includes(normalized(key))).length *
         3;
-      if (s.kind === "payment" && targets(p).some((t) => t.open === s.amount && t.direction === s.direction)) n++;
+      if (s.kind === "payment" && targets(p, s).length > 0) n++;
       return { p, n };
     })
     .sort((a, b) => b.n - a.n);

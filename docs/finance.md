@@ -49,7 +49,9 @@ A aprovação de um adicional altera a data prevista de término uma única vez.
 
 O pagamento de uma despesa reembolsável abre a cobrança no mesmo vínculo e vencimento. Uma devolução diminui o limite cobrável. Saldos credores exigem conferência com quem recebeu a mais. Para estornar uma saída já reembolsada, estorne primeiro a entrada correspondente. O estorno é integral por baixa. Para corrigir parte de um valor, estorne e refaça a baixa com o valor correto.
 
-O módulo usa o núcleo de `vendor/work-ledger` para validar centavos, obrigações, pagamentos, alocações, reembolsos e estornos. Cada baixa confere o saldo atual do vínculo. A identificação de um movimento bancário já conciliado fica reservada em toda a empresa, inclusive após estorno. Uma importação confirmada com a mesma data, valor, sentido e vínculo informado de uma única baixa manual associa a origem à baixa. Se houver mais de uma candidata, confira o vínculo antes de prosseguir.
+O módulo usa o núcleo de `vendor/work-ledger` para validar centavos, obrigações, pagamentos, alocações, reembolsos e estornos. Cada baixa confere o saldo atual do vínculo. A identificação de um movimento bancário já conciliado fica reservada em toda a empresa, inclusive após estorno. A prévia procura primeiro uma baixa manual sem estorno e sem origem bancária na mesma obra, inclusive em contas quitadas. Data, valor, sentido e contraparte precisam coincidir. A comparação do nome ignora acentos, diferenças de caixa e espaços repetidos. Se houver uma conta selecionada, o vínculo também precisa ser idêntico. Ao confirmar uma correspondência única, a conciliação associa a origem à baixa existente.
+
+Se duas contas abertas forem compatíveis, escolha a conta na revisão. Se várias baixas manuais ainda coincidirem, a confirmação fica bloqueada. Confira os comprovantes antes de continuar. Uma contraparte diferente ou sem identificação impede a associação automática. Ao confirmar uma saída como despesa avulsa, verifique se ela já foi paga sob outro nome.
 
 ## Previsões e referências
 

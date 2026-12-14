@@ -254,3 +254,110 @@ it("associa o movimento a uma baixa manual compatível sem contabilizar o pagame
   expect(ctx.project.finance.payments[0].sourceId).toBe("saldo:id-1");
   expect(summary(ctx.project).paid).toBe(movement.amount);
 });
+
+describe("contraparte e vínculo na conciliação", () => {
+  function setup() {
+    const ctx = fixture();
+    const p = ctx.project;
+    const movement = {
+      direction: "out" as const,
+      amount: 8500,
+      day: ctx.today,
+      party: "José dos Santos",
+      memo: "Frete",
+    };
+    function bill(party: string, amount = movement.amount) {
+      manualPayment(ctx, "finance.bill.add", { name: "Conta de frete", party, amount, due: ctx.today });
+      return `cost:${p.finance.bills.at(-1)?.id}`;
+    }
+    function review(party: string, id = "pix") {
+      const candidate = fromMovement(p, id, { ...movement, party });
+      apply(ctx, "ai.import", { items: [candidate] });
+      const entry = p.inbox.entries[0];
+      if (entry.suggestion.kind !== "payment") throw new Error("Movimento não encontrado");
+      const suggestion = entry.suggestion;
+      return {
+        suggestion,
+        confirm: (targetId = suggestion.targetId) =>
+          apply(ctx, "ai.confirm", { id: entry.id, suggestion: { ...suggestion, targetId } }),
+      };
+    }
+    return { ctx, p, movement, bill, review };
+  }
+  it("mantém a despesa de outra pessoa quando data, sentido e centavos são iguais", () => {
+    const { ctx, p, movement, review } = setup();
+    manualPayment(ctx, "finance.payment", movement);
+    const incoming = review("Maria dos Santos");
+    expect(incoming.suggestion.targetId).toBeUndefined();
+    incoming.confirm();
+    expect(summary(p).paid).toBe(2 * movement.amount);
+    expect(p.finance.payments.map((t) => [t.party, t.sourceId])).toEqual([
+      [movement.party, ""],
+      ["Maria dos Santos", "saldo:pix"],
+    ]);
+  });
+  it("prioriza a baixa quitada sobre contas abertas de mesmo valor, inclusive da mesma pessoa", () => {
+    const { ctx, p, movement, review, bill } = setup();
+    manualPayment(ctx, "finance.payment", movement);
+    const other = bill("Fornecedor diferente");
+    const same = bill(movement.party);
+    const item = review(" JOSE  DOS  SANTOS ");
+    expect(item.suggestion.targetId).toBe(p.finance.payments[0].targetId);
+    item.confirm();
+    expect(p.finance.payments).toHaveLength(1);
+    expect(p.finance.payments[0].sourceId).toBe("saldo:pix");
+    expect(targets(p).map((t) => t.id)).toEqual([other, same]);
+  });
+  it("exige o vínculo correto quando duas baixas manuais da mesma pessoa são compatíveis", () => {
+    const { ctx, p, movement, review, bill } = setup();
+    const a = bill(movement.party, 17000),
+      b = bill(movement.party, 17000);
+    for (const targetId of [a, b]) manualPayment(ctx, "finance.payment", { ...movement, targetId });
+    const item = review(movement.party);
+    expect(item.suggestion.targetId).toBeUndefined();
+    expect(() => item.confirm()).toThrow("Mais de uma baixa");
+    item.confirm(b);
+    expect(p.finance.payments.map((t) => t.sourceId)).toEqual(["", "saldo:pix"]);
+    expect(summary(p).paid).toBe(17000);
+  });
+  it("não sugere conta de terceiro só porque o saldo coincide", () => {
+    const { p, review, bill } = setup();
+    const other = bill("Transportadora da Vila");
+    const item = review("José dos Santos");
+    expect(item.suggestion.targetId).toBeUndefined();
+    item.confirm();
+    expect(targets(p).map((t) => t.id)).toEqual([other]);
+  });
+  it("pede uma escolha antes de liquidar contas abertas indistinguíveis", () => {
+    const { p, review, movement, bill } = setup();
+    const first = bill(movement.party),
+      second = bill(movement.party);
+    const item = review(movement.party);
+    expect(item.suggestion.targetId).toBeUndefined();
+    expect(() => item.confirm()).toThrow("Selecione o vínculo");
+    item.confirm(second);
+    expect(targets(p).map((t) => t.id)).toEqual([first]);
+  });
+  it("ignora estornos e nomes desconhecidos na associação automática", () => {
+    const { ctx, p, movement, review } = setup();
+    manualPayment(ctx, "finance.payment", movement);
+    manualPayment(ctx, "finance.reverse", { id: p.finance.payments[0].id, reason: "Cadastro incorreto" });
+    manualPayment(ctx, "finance.payment", { ...movement, party: "Sem identificação" });
+    const item = review("Sem identificação");
+    expect(item.suggestion.targetId).toBeUndefined();
+    item.confirm();
+    expect(p.finance.payments.map((t) => t.sourceId)).toEqual(["", "", "saldo:pix"]);
+    expect(summary(p).paid).toBe(17000);
+  });
+  it("respeita o destino selecionado sem anexar o extrato à baixa de outra pessoa na mesma conta", () => {
+    const { ctx, p, movement, review, bill } = setup();
+    const account = bill(movement.party, 17000);
+    manualPayment(ctx, "finance.payment", { ...movement, targetId: account });
+    const item = review("Ana dos Santos");
+    expect(item.suggestion.targetId).toBeUndefined();
+    item.confirm(account);
+    expect(p.finance.payments.map((t) => t.sourceId)).toEqual(["", "saldo:pix"]);
+    expect(summary(p).paid).toBe(17000);
+    expect(targets(p)).toEqual([]);
+  });
+});

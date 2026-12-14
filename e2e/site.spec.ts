@@ -116,3 +116,16 @@ test("pending defect blocks handover until resolved, acceptance persists and war
   await expect(page.getByText("Tinta · Loja de tintas")).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Visita final assinada");
 });
+
+test("navigating back closes the other project editor without carrying fields over", async ({ page }) => {
+  await openDemo(page);
+  await page.getByLabel("Trocar obra").selectOption({ label: "Apartamento Vila Mariana" });
+  await expect(page.getByRole("heading", { name: "Apartamento Vila Mariana" })).toBeVisible();
+  await btn(page, "Editar obra").click();
+  await dialog(page).getByLabel("Nome da obra").fill("Mudança só em rascunho");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Reforma em Pinheiros" })).toBeVisible();
+  await expect(dialog(page)).toHaveCount(0);
+  await btn(page, "Editar obra").click();
+  await expect(dialog(page).getByLabel("Nome da obra")).toHaveValue("Reforma em Pinheiros");
+});

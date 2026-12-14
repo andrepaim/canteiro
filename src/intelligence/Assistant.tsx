@@ -8,7 +8,7 @@ import { type Answer, answer, estimate, localDraft } from "./local.ts";
 import type { Draft } from "./schema.ts";
 
 export function Assistant(props: Props) {
-  const [drafting, set] = useState(false);
+  const [drafting, set] = useState(props.project.planning.phases.length === 0);
   return (
     <div className="stack">
       <div className="page-head">

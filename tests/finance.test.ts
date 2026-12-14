@@ -238,7 +238,7 @@ describe("pagamentos e conciliação", () => {
   it("concilia o registro manual sem duplicar e bloqueia a reutilização da origem", () => {
     const ctx = project(),
       p = ctx.project;
-    post(ctx, 5100);
+    command(ctx, "payment", { amount: 5100, targetId: "contract", day: ctx.today, direction: "in", party: p.client });
     const s: Suggestion = {
       kind: "payment",
       sourceId: "saldo:teste-01",

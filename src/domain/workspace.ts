@@ -81,6 +81,9 @@ export function getProject(w: Workspace, id: string): Project {
   if (!p) throw Error("Obra não encontrada.");
   return p;
 }
+function withdrawQuote(p: Project) {
+  for (const q of p.finance.proposals) if (q.status === "Aguardando") q.status = "Substituída";
+}
 export function applyOwner(
   workspace: Workspace,
   projectId: string,
@@ -90,6 +93,7 @@ export function applyOwner(
 ): string {
   if (type === "workspace.edit") {
     const input = z.object({ business: label, opening: cents }).parse(data);
+    if (workspace.business !== input.business) for (const p of workspace.projects) withdrawQuote(p);
     Object.assign(workspace, input);
     return projectId;
   }
@@ -102,6 +106,10 @@ export function applyOwner(
   const ctx: Context = { ...clock, project, workspace, actor: "owner" };
   if (type === "project.edit") {
     const shape = spec.parse(data);
+    if (project.site.handoverDay && shape.start > project.site.handoverDay)
+      throw Error("A obra não pode começar depois da entrega.");
+    if ((["name", "client", "address", "start", "end"] as const).some((field) => shape[field] !== project[field]))
+      withdrawQuote(project);
     Object.assign(project, shape, { status: project.site.handoverDay ? "Entregue" : shape.status });
   } else if (type.startsWith("plan.")) planning.apply(ctx, type, data);
   else if (type.startsWith("finance.")) finance.apply(ctx, type, data);

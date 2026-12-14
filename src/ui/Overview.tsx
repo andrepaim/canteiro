@@ -364,7 +364,7 @@ export function Settings({ state, send }: { state: State; send: Send }) {
           }
         }}
       >
-        <Field label="Nome da empresa">
+        <Field label="Nome da empresa" hint="Mudar o nome exige republicar propostas em análise.">
           <input name="business" maxLength={180} required defaultValue={w.business} />
         </Field>
         <Field label="Saldo inicial (R$)" hint="Antes de todos os lançamentos das obras.">
