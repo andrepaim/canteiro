@@ -1,6 +1,7 @@
 import { ArrowUpRight, CalendarPlus, Coins, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
-import { PersonLink } from "../connections/Directory.tsx";
+import { ContactPicker, PersonLink } from "../connections/Directory.tsx";
+import { type Chat, contactDetails } from "../connections/model.ts";
 import { brl, day } from "../domain/common.ts";
 import type { ModuleProps } from "../domain/types.ts";
 import { paidFor } from "../finance/model.ts";
@@ -15,6 +16,8 @@ type Dialog = { kind: "worker"; worker?: Worker } | { kind: "log" | "pay"; worke
 function TeamForm({ props, dialog, close }: { props: ModuleProps; dialog: Dialog; close: () => void }) {
   const { project: p, send, today } = props;
   const { worker: w } = dialog;
+  const [whatsapp, pick] = useState<Chat>();
+  const [name, rename] = useState(w?.name);
   const [basis, setBasis] = useState<string>(w?.basis ?? "Diária");
   const unit = basis === "Diária" ? "dia" : basis === "Hora" ? "h" : basis === "Empreitada" ? "empreitada" : "";
   const fixed = basis === "Empreitada";
@@ -108,6 +111,7 @@ function TeamForm({ props, dialog, close }: { props: ModuleProps; dialog: Dialog
       command="plan.worker.save"
       payload={(d) => ({
         id: w?.id,
+        whatsapp,
         name: field(d, "name"),
         role: field(d, "role"),
         kind: field(d, "kind"),
@@ -122,11 +126,18 @@ function TeamForm({ props, dialog, close }: { props: ModuleProps; dialog: Dialog
       })}
     >
       <Field label="Nome ou empresa">
-        <input name="name" maxLength={180} required defaultValue={w?.name} />
+        <input
+          name="name"
+          maxLength={180}
+          required
+          value={name ?? contactDetails(whatsapp).name}
+          onChange={(e) => rename(e.target.value)}
+        />
       </Field>
       <Field label="Função ou serviço">
         <input name="role" required maxLength={180} placeholder="Ex. Eletricista" defaultValue={w?.role} />
       </Field>
+      <ContactPicker p={p} person={w && `worker:${w.id}`} selected={whatsapp} pick={pick} />
       <Field label="Vínculo">
         <select name="kind" defaultValue={w?.kind}>
           <option>Equipe</option>

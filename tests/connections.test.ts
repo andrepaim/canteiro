@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { bind, people, whatsappAuthor } from "../src/connections/model.ts";
+import { bind, contactDetails, people, whatsappAuthor } from "../src/connections/model.ts";
 import { portal } from "../src/domain/portal.ts";
 import { applyOwner } from "../src/domain/workspace.ts";
 import { directory } from "../src/intelligence/live.ts";
@@ -143,4 +143,65 @@ it("filters groups before pagination and looks up formatted numbers without gues
   expect((await directory(run, "", "Grupos")).items.map((c) => c.name)).toEqual(["Equipe"]);
   expect((await directory(run, "+55 (11) 104", "Contatos")).items.map((c) => c.id)).toEqual(["5511104@s.whatsapp.net"]);
   expect((await directory(run, "Ana")).more).toBe(true);
+});
+
+it("links a worker's chat and a supplier's contact to their saved IDs without copying chat data into planning", () => {
+  const ctx = fixture();
+  const p = ctx.project;
+  const dm = { kind: "dm", id: "professional@lid", name: "Bia" };
+  const contact = { kind: "contact", id: "store@lid", name: "Loja" };
+  const worker = {
+    name: "Beatriz Silva",
+    role: "Pintora",
+    kind: "Equipe",
+    basis: "Diária",
+    unit: "dia",
+    rate: 20000,
+    quantity: 1,
+    due: p.end,
+  };
+  applyOwner(ctx.workspace, p.id, "plan.worker.save", { ...worker, whatsapp: dm }, ctx);
+  applyOwner(ctx.workspace, p.id, "plan.supplier.save", { name: "Tintas", whatsapp: contact }, ctx);
+  const w = p.planning.workers[0];
+  const supplier = p.planning.suppliers[0];
+  expect(p.connections?.chats).toEqual([
+    { ...dm, person: `worker:${w.id}` },
+    { ...contact, person: `supplier:${supplier.id}` },
+  ]);
+  expect(whatsappAuthor(p, dm.id, undefined, "Bia", false).author).toBe(worker.name);
+  expect(whatsappAuthor(p, "obra@g.us", contact.id, "Loja", false).author).toBe(supplier.name);
+  expect(JSON.stringify(p.planning)).not.toContain("@lid");
+  expect(JSON.stringify(portal(p, "Empresa"))).not.toContain("@lid");
+  applyOwner(ctx.workspace, p.id, "plan.worker.save", { ...worker, id: w.id, name: "Bia Silva" }, ctx);
+  expect(whatsappAuthor(p, dm.id, undefined, "Bia", false).author).toBe("Bia Silva");
+  const other = { ...dm, id: "other@lid" };
+  applyOwner(ctx.workspace, p.id, "plan.supplier.save", { ...supplier, whatsapp: other }, ctx);
+  expect(p.connections?.chats.at(-1)).toEqual({ ...other, person: `supplier:${supplier.id}` });
+  expect(p.connections?.chats).toHaveLength(3);
+});
+
+it("rejects a conflicting or invalid registration link without leaving a partial record", () => {
+  const ctx = fixture();
+  const p = ctx.project;
+  const chat = { kind: "dm", id: "client@lid", name: "Ana" };
+  bind(p, "connection.bind", { ...chat, person: "client" });
+  const save = (whatsapp: object) =>
+    applyOwner(ctx.workspace, p.id, "plan.supplier.save", { name: "Loja", whatsapp }, ctx);
+  expect(() => save(chat)).toThrow(/já está vinculado/);
+  expect(() => save({ ...chat, id: "obra@g.us" })).toThrow(/grupo/);
+  expect(() => save({ ...chat, kind: "group" })).toThrow(/grupo/);
+  expect(() => save({ ...chat, person: "project" })).toThrow();
+  expect(p.connections?.chats).toEqual([{ ...chat, person: "client" }]);
+  for (let i = 1; i < 30; i++) bind(p, "connection.bind", { ...chat, id: String(i), person: "project" });
+  expect(() => save({ ...chat, id: "new@lid" })).toThrow(/Limite/);
+  expect(p.planning.suppliers).toEqual([]);
+});
+
+it("never suggests a WhatsApp internal ID as a name or a phone number", () => {
+  const id = "551100000000@lid";
+  expect(contactDetails({ id, name: id, kind: "dm" })).toEqual({ name: "", phone: "" });
+  expect(contactDetails({ id: "551100000000@s.whatsapp.net", name: "Loja", kind: "contact" })).toEqual({
+    name: "Loja",
+    phone: "+551100000000",
+  });
 });

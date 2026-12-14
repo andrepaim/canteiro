@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // Only these two executables are on the server PATH. There is no route to the tester's own accounts.
 const cli = `#!${process.execPath}
@@ -21,9 +21,9 @@ if(process.argv[1].endsWith("wacli")){
  setTimeout(()=>{fs.writeFileSync(auth,"fixture");reply({authenticated:true})},2100)
  }else if(args.includes("sync")){fs.writeFileSync(__dirname+"/synced","fixture");reply({synced:true,messages_stored:2})}
  else if(args.includes("doctor")&&!fs.existsSync(__dirname+"/synced"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store_error:"missing archive"})
- else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:fs.existsSync(__dirname+"/extra")?5:2,chats:1,last_sync_at:date}})
- else if(args.includes("chats"))reply([{jid:group,kind:"group",name:"Equipe apartamento",last_message_ts:date}])
- else if(args.includes("contacts"))reply([{jid:contact,name:"Sol Cliente"}])
+ else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:fs.existsSync(__dirname+"/extra")?5:2,chats:2,last_sync_at:date}})
+ else if(args.includes("chats"))reply([{jid:group,kind:"group",name:"Equipe apartamento",last_message_ts:date},{jid:"bia@lid",kind:"dm",name:"Bia Pintura",last_message_ts:date}])
+ else if(args.includes("contacts"))reply(args.includes("551100000001")?[{jid:"551100000001@s.whatsapp.net",name:"Tintas Sol"}]:args.includes("Sol")?[{jid:contact,name:"Sol Cliente"}]:[])
  else if(args.includes("media")&&args.includes("download")&&args.includes("--read-only")&&args.includes("voice")){
   const path=args[args.indexOf("--output")+1]
   fs.writeFileSync(path,"OggS")
@@ -77,9 +77,7 @@ globalThis.fetch=async (url,params)=>{
  const response={status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({rows})}]}]}
  return new Response("data: "+JSON.stringify({type:"response.completed",response})+"\\n\\n",{headers:{"Content-Type":"text/event-stream"}})
 }`;
-test("links the device, resolves the actual group sender, selects an account and reviews both sources with consent", async ({
-  page,
-}) => {
+async function withConnections(page: Page, run: (host: string, dir: string) => Promise<void>) {
   test.skip(process.platform === "win32", "Fixture executables use POSIX shebangs.");
   const dir = await mkdtemp(join(tmpdir(), "canteiro-connections-"));
   const password = randomUUID();
@@ -116,10 +114,24 @@ console.log(JSON.stringify(["Tem vazamento no teto."]))`,
     }
     expect(host).toBeTruthy();
     const btn = (name: string) => page.getByRole("button", { name, exact: true });
-    const dialog = page.getByRole("dialog");
     await page.goto(host);
     await page.getByLabel("Senha").fill(password);
     await btn("Entrar").click();
+    await run(host, dir);
+  } finally {
+    await page.context().close();
+    if (proc.exitCode === null) proc.kill("SIGTERM");
+    await exited;
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test("links the device, resolves the actual group sender, selects an account and reviews both sources with consent", async ({
+  page,
+}) => {
+  await withConnections(page, async (host, dir) => {
+    const btn = (name: string) => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog");
     await btn("Configurações").click();
     await btn("Integrações e contas").click();
     await btn("Ativar WhatsApp").click();
@@ -261,10 +273,72 @@ console.log(JSON.stringify(["Tem vazamento no teto."]))`,
     await btn("Sair do ChatGPT").click();
     await btn("Confirmar saída").click();
     await expect(btn("Entrar novamente")).toBeVisible();
-  } finally {
-    await page.context().close();
-    if (proc.exitCode === null) proc.kill("SIGTERM");
-    await exited;
-    await rm(dir, { recursive: true, force: true });
-  }
+  });
+});
+
+test("links WhatsApp while registering a worker and a supplier", async ({ page }) => {
+  await withConnections(page, async (_, dir) => {
+    const btn = (name: string) => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog");
+    const picker = btn("Vincular WhatsApp (opcional)");
+    const search = dialog.getByLabel("Buscar no WhatsApp");
+    await btn("Nova obra").click();
+    await page.getByLabel("Nome da obra").fill("Obra de pintura");
+    await page.getByLabel("Cliente").fill("Cliente teste");
+    await btn("Criar obra").click();
+    await btn("Equipe").click();
+    await btn("Novo profissional").click();
+    await picker.click();
+    await expect(dialog.getByText(/Ative o WhatsApp/)).toBeVisible();
+    await btn("Cancelar").click();
+    await writeFile(join(dir, "paired"), "fixture");
+    await writeFile(join(dir, "synced"), "fixture");
+    await btn("Integrações").click();
+    await btn("Ativar WhatsApp").click();
+    await expect(page.getByText("Sessão conectada")).toBeVisible();
+    await btn("Equipe").click();
+    await btn("Novo profissional").click();
+    await dialog.getByLabel("Função ou serviço").fill("Pintora");
+    await dialog.locator("[name=rate]").fill("140");
+    await picker.click();
+    const bia = dialog.getByRole("button", { name: /Bia Pintura/ });
+    await expect(bia).toBeVisible();
+    await expect(dialog.getByText("Equipe apartamento")).toHaveCount(0);
+    await bia.click();
+    await expect(dialog.getByLabel("Nome ou empresa")).toHaveValue("Bia Pintura");
+    await btn("Remover seleção").click();
+    await expect(dialog.getByLabel("Nome ou empresa")).toHaveValue("");
+    await dialog.getByLabel("Nome ou empresa").fill("Beatriz");
+    await picker.click();
+    await search.fill("Bia");
+    await search.press("Enter");
+    await bia.click();
+    await expect(dialog.getByLabel("Nome ou empresa")).toHaveValue("Beatriz");
+    await btn("Salvar").click();
+    await expect(btn("WhatsApp · 1")).toBeVisible();
+    await btn("Materiais").click();
+    await page.setViewportSize({ width: 360, height: 780 });
+    await btn("Novo fornecedor").click();
+    await picker.click();
+    await expect(bia).toBeDisabled();
+    await expect(bia).toContainText("Já vinculado a Beatriz");
+    await search.fill("+55 (11) 0000-0001");
+    await dialog.getByRole("button", { name: /Tintas Sol/ }).click();
+    await expect(dialog.getByLabel("Nome do fornecedor")).toHaveValue("Tintas Sol");
+    await expect(dialog.locator("[name=contact]")).toHaveValue("+551100000001");
+    await expect(dialog).toContainText("Sem conversa sincronizada");
+    expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await btn("Salvar").click();
+    await expect(dialog).toBeHidden();
+    await btn("Fornecedores").click();
+    await btn("Editar Tintas Sol").click();
+    await expect(dialog).toContainText("WhatsApp vinculado · Tintas Sol");
+    await btn("Cancelar").click();
+    await page.setViewportSize({ width: 1300, height: 900 });
+    await page.reload();
+    await btn("Integrações").click();
+    const links = page.locator(".dir-link");
+    await expect(links.filter({ hasText: "Bia Pintura" })).toContainText("Beatriz");
+    await expect(links.filter({ hasText: "Tintas Sol" })).toContainText("Fornecedor");
+  });
 });

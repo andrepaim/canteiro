@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bind, chat, checkNewContact } from "../connections/model.ts";
 import { brl, cents, day, isoDate, label } from "../domain/common.ts";
 import type { Alert, Context, Cost, Project } from "../domain/types.ts";
 import {
@@ -92,9 +93,13 @@ export function costs(p: Project): ResourceCost[] {
   return [...materials(p).map((m) => materialCost(p, m)), ...p.planning.workers.map(laborCost)];
 }
 
+const workerInput = worker.extend({ whatsapp: chat.optional() });
+const supplierInput = supplier.extend({ whatsapp: chat.optional() });
+
 export function saveWorker(ctx: Context, data: unknown): Worker {
   const plan = ctx.project.planning;
-  const item = parse(worker, data);
+  const { whatsapp, ...item } = parse(workerInput, data);
+  if (whatsapp) checkNewContact(ctx.project, whatsapp);
   if (item.phaseId) get(plan.phases, item.phaseId);
   const old = item.id ? get(plan.workers, item.id) : null;
   unique(plan.workers, item);
@@ -112,6 +117,7 @@ export function saveWorker(ctx: Context, data: unknown): Worker {
   }
   const result = save(ctx, plan.workers, { ...item, logs: old?.logs ?? [] }, 200);
   laborCost(result);
+  if (whatsapp) bind(ctx.project, "connection.bind", { ...whatsapp, person: `worker:${result.id}` });
   return result;
 }
 
@@ -166,9 +172,11 @@ export function applyResources(ctx: Context, type: string, data: unknown): void 
       return;
     }
     case "plan.supplier.save": {
-      const item = parse(supplier, data);
+      const { whatsapp, ...item } = parse(supplierInput, data);
+      if (whatsapp) checkNewContact(p, whatsapp);
       unique(plan.suppliers, item);
-      save(ctx, plan.suppliers, item, 500);
+      const result = save(ctx, plan.suppliers, item, 500);
+      if (whatsapp) bind(p, "connection.bind", { ...whatsapp, person: `supplier:${result.id}` });
       return;
     }
     case "plan.material.save":

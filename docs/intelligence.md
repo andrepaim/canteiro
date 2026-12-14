@@ -50,6 +50,8 @@ Na [instalação privada](deployment.md), abra **Configurações → Integraçõ
 4. Selecione a obra e clique em **Vincular conversa**. Pesquise o grupo da obra ou um contato pelo nome ou telefone. A partir de dois caracteres, a busca também consulta a agenda sincronizada. Vincule o grupo à obra. Associe os participantes ao cliente, a um profissional ou a um fornecedor. Há atalhos de WhatsApp em **Visão geral**, **Equipe** e **Materiais**.
 5. Confira o identificador além do apelido. A associação exige o mesmo identificador na mensagem. Identificadores diferentes para o mesmo telefone podem exigir uma associação adicional. Um contato sem conversa ajuda a identificar participantes em grupos. Para consultar mensagens diretas, vincule a conversa sincronizada. Uma troca de cliente desfaz seus vínculos para as próximas leituras. O histórico de evidências é preservado.
 
+Ao cadastrar ou editar um profissional em **Equipe** ou um fornecedor em **Materiais**, abra **Vincular WhatsApp (opcional)**. Escolha uma conversa individual ou um contato da agenda, confira o nome e salve o cadastro. O Canteiro sugere o nome e, para fornecedores, o telefone quando disponível. Você pode corrigir os dados ou remover a seleção antes de salvar. O vínculo não importa nem envia mensagens. Para transferir um vínculo já existente, use **Integrações → Grupos e contatos → Editar**.
+
 ### Saldo e Pluggy
 
 1. Instale o executável `saldo` no PATH do servidor e clique em **Ativar Saldo**. Se o perfil desse usuário já contém os dados necessários, passe direto para a seleção da conta.

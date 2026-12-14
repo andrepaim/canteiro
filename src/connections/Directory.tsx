@@ -1,9 +1,9 @@
-import { ArrowRight, Check, Link2, MessageCircle, Search, Unlink, UserRound, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, Check, ChevronDown, Link2, MessageCircle, Search, Unlink, UserRound, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { ModuleProps, Project } from "../domain/types.ts";
 import { api, explain } from "../intelligence/fields.tsx";
 import { Badge, Field, Modal } from "../ui/common.tsx";
-import { type Chat, people } from "./model.ts";
+import { type Chat, contactDetails, maxChats, people } from "./model.ts";
 import "./connections.css";
 
 type Result = { items: Chat[]; more: boolean; warning: string };
@@ -22,17 +22,26 @@ export function Directory({
   selected,
   onSelect,
   individual = false,
+  unavailable,
+  onCollapse,
 }: {
   demo: boolean;
   selected?: string;
   onSelect: (c: Chat) => void;
   individual?: boolean;
+  unavailable?: Map<string, string>;
+  onCollapse?: () => void;
 }) {
   const [query, search] = useState(""),
     [tab, choose] = useState("Todos"),
     [result, set] = useState<Result>(),
     [error, fail] = useState("");
   const [attempt, retry] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const focusSearch = !!onCollapse;
+  useEffect(() => {
+    if (focusSearch) input.current?.focus();
+  }, [focusSearch]);
   const filter = individual ? "Contatos" : tab;
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry a failed search without changing the query
   useEffect(() => {
@@ -74,6 +83,14 @@ export function Directory({
         <Search size={17} />
         <input
           type="search"
+          ref={input}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+            if (e.key === "Escape" && onCollapse) {
+              e.preventDefault();
+              onCollapse();
+            }
+          }}
           aria-label="Buscar no WhatsApp"
           placeholder={individual ? "Buscar nome ou telefone" : "Buscar grupo, nome ou telefone"}
           value={query}
@@ -108,14 +125,16 @@ export function Directory({
                 type="button"
                 className="dir-option"
                 aria-pressed={selected === c.id}
+                disabled={unavailable?.has(c.id)}
                 onClick={() => onSelect(c)}
               >
                 {c.kind === "group" ? <Users size={18} /> : <UserRound size={18} />}
                 <span>
                   <b>{c.name}</b>
                   <small>
-                    {kindName[c.kind]} · {c.id}
+                    {kindName[c.kind]} · {contactDetails(c).phone || c.id}
                   </small>
+                  {unavailable?.has(c.id) && <small>Já vinculado a {unavailable.get(c.id)}</small>}
                 </span>
                 {selected === c.id && <Check size={18} />}
               </button>
@@ -133,6 +152,132 @@ export function Directory({
     </div>
   );
 }
+function useDirectoryOptions() {
+  const [options, load] = useState<{ WhatsApp: boolean; demo: boolean }>(),
+    [error, fail] = useState("");
+  useEffect(() => {
+    api<{ WhatsApp: boolean; demo: boolean }>("settings")
+      .then(load)
+      .catch((e) => fail(explain(e)));
+  }, []);
+  return { options, error };
+}
+
+function ContactSearch({
+  p,
+  onSelect,
+  onCollapse,
+}: {
+  p: Project;
+  onSelect: (c: Chat) => void;
+  onCollapse: () => void;
+}) {
+  const { options, error } = useDirectoryOptions();
+  if (error) return <small role="alert">{error}</small>;
+  if (!options) return <small role="status">Verificando o WhatsApp…</small>;
+  if (!options.demo && !options.WhatsApp)
+    return <small>Ative o WhatsApp em Integrações. Você pode salvar agora e vincular o contato depois.</small>;
+  const users = people(p);
+  const unavailable = new Map(
+    (p.connections?.chats ?? []).map((c) => [
+      c.id,
+      c.person === "project" ? p.name : (users.find((u) => u.id === c.person)?.name ?? "outro cadastro"),
+    ]),
+  );
+  return (
+    <Directory demo={options.demo} individual unavailable={unavailable} onSelect={onSelect} onCollapse={onCollapse} />
+  );
+}
+
+export function ContactPicker({
+  p,
+  person,
+  selected,
+  pick,
+}: {
+  p: Project;
+  person?: string;
+  selected?: Chat;
+  pick: (value?: Chat) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const links = p.connections?.chats ?? [];
+  const current = links.filter((c) => c.person === person);
+  function collapse() {
+    setOpen(false);
+    toggle.current?.focus();
+  }
+  return (
+    <div className="full dir-picker">
+      {current.map((c) => (
+        <small key={c.id}>
+          WhatsApp vinculado · {c.name} · {c.id}
+        </small>
+      ))}
+      {links.length >= maxChats ? (
+        <small>Limite de {maxChats} vínculos de WhatsApp. Gerencie as conversas em Integrações.</small>
+      ) : (
+        <>
+          <button
+            type="button"
+            ref={toggle}
+            className="btn dir-action"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            <MessageCircle />
+            {selected
+              ? "Trocar contato do WhatsApp"
+              : current.length
+                ? "Adicionar outro WhatsApp"
+                : "Vincular WhatsApp (opcional)"}
+            <ChevronDown />
+          </button>
+          {open && (
+            <ContactSearch
+              p={p}
+              onCollapse={collapse}
+              onSelect={(c) => {
+                pick(c);
+                collapse();
+              }}
+            />
+          )}
+          {selected && (
+            <>
+              <div className="dir-choice">
+                <Check size={17} />
+                <span>
+                  <b>{selected.name}</b>
+                  <small>
+                    {kindName[selected.kind]} · {contactDetails(selected).phone || selected.id}
+                  </small>
+                </span>
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  onClick={() => {
+                    pick();
+                    collapse();
+                  }}
+                >
+                  Remover seleção
+                </button>
+              </div>
+              <small>
+                {selected.kind === "contact"
+                  ? "Sem conversa sincronizada. O vínculo identifica o contato nos grupos da obra."
+                  : "Ao salvar, a conversa ficará disponível para revisão na Caixa de entrada. Nenhuma mensagem será enviada ou importada agora."}
+              </small>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function LinkDialog({
   p,
   send,
@@ -150,13 +295,7 @@ export function LinkDialog({
 }) {
   const [selected, pick] = useState<Chat | undefined>(initial),
     [to, assign] = useState(person ?? "project");
-  const [options, load] = useState<{ WhatsApp: boolean; demo: boolean }>(),
-    [error, fail] = useState("");
-  useEffect(() => {
-    api<{ WhatsApp: boolean; demo: boolean }>("settings")
-      .then(load)
-      .catch((e) => fail(explain(e)));
-  }, []);
+  const { options, error } = useDirectoryOptions();
   const linked = p.connections?.chats.find((c) => c.id === selected?.id);
   return (
     <Modal title="Vincular WhatsApp" close={close}>

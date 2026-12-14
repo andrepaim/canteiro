@@ -1,6 +1,7 @@
 import { CalendarClock, PackageCheck, Plus, RotateCcw, ShoppingCart, Store } from "lucide-react";
 import { useState } from "react";
-import { PersonLink } from "../connections/Directory.tsx";
+import { ContactPicker, PersonLink } from "../connections/Directory.tsx";
+import { type Chat, contactDetails } from "../connections/model.ts";
 import { brl, day } from "../domain/common.ts";
 import type { ModuleProps } from "../domain/types.ts";
 import { Badge, Empty, Field } from "../ui/common.tsx";
@@ -18,22 +19,39 @@ type Dialog =
 function MaterialsForm({ props, dialog, close }: { props: ModuleProps; dialog: Dialog; close: () => void }) {
   const { project: p, send, today } = props;
   const { suppliers, phases } = p.planning;
+  const s = dialog.kind === "supplier" ? dialog.supplier : undefined;
+  const [whatsapp, pick] = useState<Chat>();
+  const [name, rename] = useState(s?.name);
+  const [contact, changeContact] = useState(s?.contact);
   if (dialog.kind === "supplier") {
-    const s = dialog.supplier;
+    const details = contactDetails(whatsapp);
     return (
       <Form
         title={s ? "Editar fornecedor" : "Novo fornecedor"}
         send={send}
         close={close}
         command="plan.supplier.save"
-        payload={(d) => ({ id: s?.id, name: field(d, "name"), contact: field(d, "contact") })}
+        payload={(d) => ({ id: s?.id, whatsapp, name: field(d, "name"), contact: field(d, "contact") })}
       >
         <Field label="Nome do fornecedor">
-          <input name="name" maxLength={180} defaultValue={s?.name} required />
+          <input
+            name="name"
+            maxLength={180}
+            value={name ?? details.name}
+            onChange={(e) => rename(e.target.value)}
+            required
+          />
         </Field>
         <Field label="Contato">
-          <input name="contact" maxLength={180} defaultValue={s?.contact} placeholder="Telefone ou e-mail" />
+          <input
+            name="contact"
+            maxLength={180}
+            value={contact ?? details.phone}
+            onChange={(e) => changeContact(e.target.value)}
+            placeholder="Telefone ou e-mail"
+          />
         </Field>
+        <ContactPicker p={p} person={s && `supplier:${s.id}`} selected={whatsapp} pick={pick} />
       </Form>
     );
   }
