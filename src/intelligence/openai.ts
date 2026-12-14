@@ -37,7 +37,7 @@ const prompts = {
   transcribe: "Transcreva literalmente em português brasileiro. Não interprete o pedido.",
 };
 
-async function send(options: Options, endpoint: string, body: FormData | string): Promise<unknown> {
+export async function send(options: Options, endpoint: string, body: FormData | string): Promise<unknown> {
   try {
     const response = await options.fetcher(`https://api.openai.com/v1/${endpoint}`, {
       method: "POST",

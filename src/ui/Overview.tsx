@@ -18,6 +18,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useState } from "react";
+import { PersonLink } from "../connections/Directory.tsx";
 import { brl, day, distance, money } from "../domain/common.ts";
 import type { Alert, ModuleProps, Project, Send } from "../domain/types.ts";
 import { alerts } from "../domain/workspace.ts";
@@ -69,7 +70,8 @@ function Notices({ items, go }: { items: (Alert & { project?: Project })[]; go: 
   );
 }
 const short = (iso: string) => day(iso).slice(0, 5);
-export function Dashboard({ project: p, workspace: w, go, today, edit }: ModuleProps & { edit: () => void }) {
+export function Dashboard(props: ModuleProps & { edit: () => void }) {
+  const { project: p, workspace: w, go, today, edit } = props;
   const value = summary(p),
     done = progress(p),
     list = phases(p),
@@ -107,6 +109,7 @@ export function Dashboard({ project: p, workspace: w, go, today, edit }: ModuleP
           </div>
         </div>
         <div className="actions">
+          <PersonLink props={props} person="client" />
           <button className="btn icon-btn" aria-label="Editar obra" title="Editar obra" onClick={edit}>
             <Pencil />
           </button>

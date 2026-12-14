@@ -6,12 +6,13 @@ import { InboxView } from "./InboxView.tsx";
 import "./intelligence.css";
 
 export function View(props: ModuleProps) {
-  const [options, setOptions] = useState<Options>({ WhatsApp: false, Saldo: false, model: false });
+  const [options, setOptions] = useState<Options>();
   useEffect(() => {
-    api<Options>("options")
+    api<Options>("settings")
       .then(setOptions)
-      .catch(() => {});
+      .catch(() => setOptions({ WhatsApp: false, Saldo: false, model: false }));
   }, []);
+  if (!options) return <p role="status">Verificando integrações…</p>;
   const Body = props.page === "assistant" ? Assistant : InboxView;
   return (
     <div className="intelligence">

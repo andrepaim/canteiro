@@ -1,0 +1,52 @@
+.wa-pairing,
+.wa-progress {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.wa-progress {
+  padding: 16px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.wa-progress img {
+  max-width: 100%;
+  height: auto;
+  justify-self: center;
+  image-rendering: pixelated;
+}
+.wa-code {
+  display: block;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  font: 700 clamp(18px, 5vw, 28px) / 1.4 monospace;
+  letter-spacing: 0.15em;
+  text-align: center;
+}
+.wa-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.wa-number .field {
+  flex: 1 1 240px;
+}
+.wa-pairing .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wa-progress .actions > svg {
+    animation: wa-turn 1.2s linear infinite;
+  }
+}
+@keyframes wa-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

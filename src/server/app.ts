@@ -5,6 +5,7 @@ import serveStatic from "@fastify/static";
 import Fastify, { type FastifyRequest } from "fastify";
 import { z } from "zod";
 import { dayIn, jobTimeZone } from "../../vendor/work-ledger/src/core/days.ts";
+import { settings } from "../connections/private.ts";
 import { label } from "../domain/common.ts";
 import { portal } from "../domain/portal.ts";
 import { applyOwner, createWorkspace, getProject } from "../domain/workspace.ts";
@@ -231,7 +232,9 @@ export async function buildApp(options: Options) {
     );
     return { ok: true };
   });
-  await register(app, { get: db.read, today, send, readFile, demo });
+  const config = settings(options.file);
+  app.addHook("onClose", async () => config.close());
+  await register(app, { get: db.read, today, send, readFile, demo, config, owner: cookie });
   if (options.dist && existsSync(options.dist)) await app.register(serveStatic, { root: options.dist });
   return app;
 }

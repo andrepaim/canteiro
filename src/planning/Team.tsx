@@ -1,5 +1,6 @@
 import { ArrowUpRight, CalendarPlus, Coins, Plus, UserPlus } from "lucide-react";
 import { useState } from "react";
+import { PersonLink } from "../connections/Directory.tsx";
 import { brl, day } from "../domain/common.ts";
 import type { ModuleProps } from "../domain/types.ts";
 import { paidFor } from "../finance/model.ts";
@@ -244,6 +245,7 @@ export function Team(props: ModuleProps) {
             <div className="pl-name">
               <div className="actions">
                 <h2>{w.name}</h2>
+                <PersonLink props={props} person={"worker:" + w.id} />
                 <Edit label={w.name} action={() => open({ kind: "worker", worker: w })} />
               </div>
               <small>

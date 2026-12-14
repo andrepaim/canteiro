@@ -4,6 +4,7 @@ import type { Run } from "../../vendor/work-ledger/src/connectors/run.ts";
 import { readSettled } from "../../vendor/work-ledger/src/connectors/saldo.ts";
 import { listConversations, readConversation } from "../../vendor/work-ledger/src/connectors/wacli.ts";
 import { dayIn, instantsOf, jobTimeZone, timeIn } from "../../vendor/work-ledger/src/core/days.ts";
+import { whatsappAuthor } from "../connections/model.ts";
 import { distance, isoDate, label } from "../domain/common.ts";
 import type { Project } from "../domain/types.ts";
 import { fromMessage, fromMovement } from "./intake.ts";
@@ -45,20 +46,27 @@ export async function read(p: Project, today: string, input: z.infer<typeof peri
     if (!result.ok) throw error(result.refusal.problem);
     const { messages, rows, syncedAt } = result.value;
     check(messages.length);
-    const items = messages.map((m) =>
-      fromMessage(p, {
+    const items = messages.map((m) => {
+      const who = whatsappAuthor(
+        p,
+        chat,
+        m.sender,
+        (m.fromOwner ? "Você" : m.senderName || "Participante").slice(0, 180),
+        m.fromOwner,
+      );
+      return fromMessage(p, {
         ref:
           "wa:" +
           createHash("sha256")
             .update(JSON.stringify([m.conversation, m.message]))
             .digest("hex"),
         day: dayIn(m.at, jobTimeZone),
-        author: (m.fromOwner ? "Você" : m.senderName || "Participante").slice(0, 180),
+        author: who.author,
         origin: "WhatsApp",
-        context: `${chat} · ${timeIn(m.at, jobTimeZone)}${m.edited ? " · editada" : ""}${m.forwarded ? " · encaminhada" : ""}`,
+        context: `${who.source} · ${timeIn(m.at, jobTimeZone)}${m.edited ? " · editada" : ""}${m.forwarded ? " · encaminhada" : ""}`,
         text: (m.text || m.attachment?.caption || "") + (m.attachment ? " [anexo não baixado]" : ""),
-      }),
-    );
+      });
+    });
     return { items, skipped: rows - items.length, syncedAt: syncedAt || "Sem registro de sincronização" };
   }
   if (account?.startsWith("-")) throw Error("Confira a conta do Saldo.");
@@ -88,4 +96,49 @@ export async function read(p: Project, today: string, input: z.infer<typeof peri
     skipped: rows - items.length,
     syncedAt: latestSync.status === "completed" ? latestSync.completedAt : "Sincronização não confirmada",
   };
+}
+
+export async function directory(run: Run, query: string, filter: "Todos" | "Grupos" | "Contatos" = "Todos") {
+  const result = await listConversations(run);
+  if (!result.ok) throw error(result.refusal.problem);
+  const { conversations } = result.value;
+  const normalize = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const needle = normalize(query.trim());
+  const phone = /^[+() .0-9-]+$/.test(needle) ? needle.replace(/\D/g, "") : "";
+  const matches: import("../connections/model.ts").Chat[] = conversations
+    .filter((c) => filter === "Todos" || (filter === "Grupos") === (c.kind === "group"))
+    .filter(
+      (c) => normalize([c.name, c.id].join(" ")).includes(needle) || (phone && c.id.split("@")[0].includes(phone)),
+    )
+    .map((c) => ({ id: c.id, name: (c.name || c.id).slice(0, 180), kind: c.kind }));
+  let warning = "";
+  if (filter !== "Grupos" && needle.length >= 2) {
+    const response = await run(["--json", "--read-only", "contacts", "search", "--limit", "50", "--", phone || query]);
+    try {
+      if (!response.ok || response.value.exitCode !== 0) throw Error();
+      const contacts =
+        z
+          .object({
+            success: z.literal(true),
+            data: z
+              .array(z.object({ jid: label, alias: z.string().optional(), name: z.string().optional() }))
+              .nullable(),
+          })
+          .parse(JSON.parse(response.value.stdout)).data ?? [];
+      const known = new Set(matches.map((c) => c.id));
+      for (const contact of contacts) {
+        if (known.has(contact.jid) || contact.jid.endsWith("@g.us")) continue;
+        const conversation = conversations.find((c) => c.id === contact.jid);
+        matches.push({
+          id: contact.jid,
+          kind: conversation?.kind ?? "contact",
+          name: (contact.alias || contact.name || conversation?.name || contact.jid).slice(0, 180),
+        });
+        known.add(contact.jid);
+      }
+    } catch {
+      warning = "Não foi possível ler a agenda. Mostrando apenas conversas.";
+    }
+  }
+  return { items: matches.slice(0, 100), more: matches.length > 100, warning };
 }

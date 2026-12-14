@@ -38,27 +38,51 @@ A prévia sugere a obra a partir de nome, cliente, endereço e correspondências
 
 O ID bancário vincula o movimento em toda a empresa. Preserve o ID original quando alternar entre importação manual e conector. Alterar esse ID pode fazer um lançamento parecer novo. A revisão mantém valor, sentido, data e identificação do extrato. Uma baixa manual compatível pode receber o vínculo durante a conciliação. Dados incompatíveis devem ser recusados. A recusa fica no histórico e impede reimportação na mesma obra. Uma mensagem de WhatsApp ou comprovante não gera baixa bancária.
 
-## Conectores opcionais no servidor
+## Conectar a empresa e selecionar fontes por obra
 
-Ative somente os serviços desejados na instalação privada. Configure o ambiente do processo antes de iniciar o servidor. A instalação, autenticação e sincronização das ferramentas são externas ao Canteiro.
+Na [instalação privada](deployment.md), abra **Configurações → Integrações e contas** ou **Integrações** no menu. É possível conectar os serviços antes da primeira obra. A conta do WhatsApp, o perfil do Saldo e o acesso à OpenAI servem à empresa. Cada obra guarda seus próprios grupos, contatos e conta padrão. A demonstração oferece contatos e uma conta fictícios para ensaiar os vínculos.
+
+### WhatsApp
+
+1. Disponibilize o executável `wacli` no PATH do servidor. Use uma conta de trabalho. Clique em **Ativar WhatsApp** para verificar o arquivo local. Se a conta já estiver conectada, confira a última sincronização.
+2. Para vincular o servidor, escolha **Gerar QR Code** ou o pareamento por telefone. No aplicativo do celular, abra **Aparelhos conectados → Conectar um aparelho**. Escaneie o QR ou insira o código. Mantenha a tela aberta e os códigos em sigilo. Aguarde a sincronização inicial.
+3. Use **Sincronizar agora** para atualizar o arquivo local sob demanda. A sincronização do aparelho pode incluir conversas de outras obras. O Canteiro não envia mensagens. Desativar o serviço bloqueia novas consultas. Para revogar o aparelho, use o celular.
+4. Selecione a obra e clique em **Vincular conversa**. Pesquise o grupo da obra ou um contato pelo nome ou telefone. A partir de dois caracteres, a busca também consulta a agenda sincronizada. Vincule o grupo à obra. Associe os participantes ao cliente, a um profissional ou a um fornecedor. Há atalhos de WhatsApp em **Visão geral**, **Equipe** e **Materiais**.
+5. Confira o identificador além do apelido. A associação exige o mesmo identificador na mensagem. Identificadores diferentes para o mesmo telefone podem exigir uma associação adicional. Um contato sem conversa ajuda a identificar participantes em grupos. Para consultar mensagens diretas, vincule a conversa sincronizada. Uma troca de cliente desfaz seus vínculos para as próximas leituras. O histórico de evidências é preservado.
+
+### Saldo e Pluggy
+
+1. Instale o executável `saldo` no PATH do servidor e clique em **Ativar Saldo**. Se o perfil desse usuário já contém os dados necessários, passe direto para a seleção da conta.
+2. Para configurar a conexão, siga **Configurar Pluggy**. Informe Client ID, Client Secret e os Item IDs das conexões autorizadas. Ao atualizar a lista de IDs, inclua todas as conexões desejadas. As credenciais salvas valem para operações iniciadas pelo Canteiro. Remover essas credenciais volta a usar o perfil externo.
+3. **Diagnóstico local** verifica o perfil. **Testar conexão** pede autorização para consultar a Pluggy. **Sincronizar agora** pede confirmação e atualiza o perfil local com uma sincronização incremental de todas as conexões configuradas. O Canteiro não movimenta dinheiro.
+4. Em **Conta padrão**, confira o nome e o final do identificador. Clique em **Usar nesta obra**. Uma conta pode atender várias obras. Revise quais linhas pertencem à obra aberta.
+
+### Conferir um período
+
+Em **Caixa de entrada → Conferir período**, marque as conversas e a conta, escolha as datas e use **Ver prévia**. Para uma consulta avulsa, use **Importar**. Para comparar mensagens coladas com movimentos colados, abra **Comparar com extrato do Saldo** no formulário do WhatsApp.
+
+Os conectores do Work Ledger validam as leituras locais com `--json --read-only`. O WhatsApp fornece textos e legendas, sem baixar anexos. O Saldo fornece movimentos efetivados em reais. Confira a data da última sincronização de cada fonte. Nenhuma rotina importa dados em segundo plano. Use até 31 dias e 100 registros por prévia. Reduza as fontes ou cole trechos se o volume for maior. O filtro do extrato usa as datas do Saldo. Os registros da obra seguem o fuso de São Paulo. Um movimento perto da meia-noite UTC pode aparecer no dia civil anterior.
+
+### Configuração pelo servidor
+
+As opções salvas na interface têm prioridade sobre os valores iniciais do ambiente. `WACLI_READONLY=1` impede pareamento e sincronização do WhatsApp. `SALDO_READ_ONLY=1` impede a sincronização bancária.
 
 | Variável | Efeito |
 | --- | --- |
-| `CANTEIRO_WACLI=1` | Mostra a listagem de conversas locais do `wacli` e a leitura de uma conversa escolhida. |
-| `CANTEIRO_SALDO=1` | Mostra a leitura de um período do `saldo`. O ID da conta é opcional. Em branco, consulta todas as contas. |
-| `CANTEIRO_OPENAI_KEY` | Chave da API OpenAI, mantida no servidor. |
-| `CANTEIRO_OPENAI_MODEL` | Modelo disponível na conta com suporte à Responses API e saídas estruturadas. Para imagens e PDFs, escolha um modelo compatível com esses conteúdos. |
-
-Os executáveis `wacli` e `saldo` devem estar no PATH do servidor e ser compatíveis com `--json --read-only`. Os conectores do Work Ledger validam a leitura antes de liberar a prévia. O Canteiro não faz sincronização, envio de mensagens ou movimentação bancária. No WhatsApp, a leitura usa texto e legendas, sem baixar anexos. No Saldo, previsões, autorizações pendentes e outras moedas ficam de fora. Confira a última sincronização antes da revisão.
-
-Use intervalos de até 31 dias encerrados até hoje e lotes de até 100 registros. O filtro do extrato usa as datas do Saldo. Horários e dias registrados na obra seguem São Paulo. Um movimento perto da meia-noite UTC pode aparecer no dia civil anterior. Para uma conversa com mais de 100 mensagens no mesmo dia, cole as mensagens relevantes manualmente. Nenhuma consulta em segundo plano lê conversas ou extratos.
+| `CANTEIRO_WACLI=1` | Ativa inicialmente o acesso ao wacli. |
+| `CANTEIRO_SALDO=1` | Ativa inicialmente o acesso ao Saldo. |
+| `CANTEIRO_OPENAI_KEY` | Chave da API OpenAI. |
+| `CANTEIRO_OPENAI_MODEL` | Modelo com suporte à Responses API e saídas estruturadas. Para imagens e PDFs, escolha um modelo compatível com esses conteúdos. |
 
 ## Uso opcional da OpenAI
 
-As duas variáveis da OpenAI precisam estar definidas. Restringir as credenciais ao ambiente privado do servidor evita expô-las no código ou no navegador. O envio depende de uma ação explícita. Pode haver cobrança. Antes de autorizar, confira se o texto e os arquivos podem ser compartilhados com esse serviço.
+Em **Integrações → OpenAI**, salve a chave e o modelo ou use os valores do servidor. **Testar acesso salvo** consulta o modelo sem enviar dados da obra. Cada análise exige autorização e pode gerar cobrança. Confira se o material pode ser compartilhado com esse serviço.
+
+Em **Analisar seleção com OpenAI**, escolha até 20 linhas da prévia. Compare a interpretação com a evidência, confira ambiguidades e selecione o que quer usar. A análise pode apontar mensagens relacionadas a movimentos, propor mudanças em tarefas e sugerir uma conta a conciliar. Os campos originais do movimento permanecem intactos. **Usar na prévia** altera apenas as sugestões. **Importar seleção** cria itens para revisar. Cada alteração da obra ainda depende de confirmação.
 
 | Ação | Dados enviados |
 | --- | --- |
+| Analisar seleção | Texto das mensagens, data de referência, nomes de até 80 tarefas e 80 pedidos, prazos e progresso. Para movimentos e contas elegíveis, seguem códigos temporários de contraparte e valor, sentido, tipo de conta e datas relativas. Descrições e identificadores do extrato ficam no servidor. O filtro de texto tenta ocultar dados conhecidos, mas pode deixar dados pessoais nas mensagens e nos nomes. |
 | Gerar plano com OpenAI | Descrição e data de referência. |
 | Consultar com OpenAI | Pergunta, data, até 100 tarefas com datas e progresso, até 100 identificações e nomes de materiais, totais financeiros e previsão de 30 dias. |
 | Analisar relato de campo | Texto, data, anexo selecionado e o mesmo recorte de tarefas e materiais, sem o resumo financeiro. |
@@ -70,4 +94,4 @@ Consulte os guias da OpenAI para [saídas estruturadas](https://developers.opena
 
 ## Verificação
 
-Os testes em `tests/intelligence*.test.ts` usam dados inventados, programas simulados e respostas falsas da API. O cenário `e2e/intelligence.spec.ts` usa o Chromium em uma demonstração local e cobre uma obra nova até a conciliação. Essas verificações não comprovam acesso, compatibilidade da versão instalada ou qualidade das respostas em contas reais. Valide separadamente, com autorização, em uma amostra pequena antes de adotar na empresa.
+Os testes de conexões, pareamento, Saldo e análise em `tests/` usam dados inventados, programas simulados e respostas falsas da API. O cenário `e2e/connections.spec.ts` simula o pareamento, o vínculo de um participante de grupo, a seleção de conta e a revisão com IA em uma instalação privada isolada. O cenário `e2e/intelligence.spec.ts` usa o Chromium em uma demonstração local e cobre uma obra nova até a conciliação. Essas verificações não comprovam acesso, compatibilidade da versão instalada ou qualidade das respostas em contas reais. Valide separadamente, com autorização, em uma amostra pequena antes de adotar na empresa.

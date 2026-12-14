@@ -220,10 +220,30 @@ export function InboxView(props: Props) {
           <h1>Caixa de entrada</h1>
           <p>Confira mensagens, registros de campo e movimentos bancários antes de aplicá-los.</p>
         </div>
-        <button className="btn primary" type="button" onClick={() => open("import")}>
-          <ArrowDownToLine /> Importar
-        </button>
+        <div className="actions">
+          <button className="btn" type="button" onClick={() => props.go("connections")}>
+            Configurar fontes
+          </button>
+          <button className="btn primary" type="button" onClick={() => open("import")}>
+            <ArrowDownToLine /> Importar
+          </button>
+        </div>
       </div>
+      {(p.connections?.chats.length || p.connections?.account) && (
+        <section className="card row">
+          <div>
+            <h3>Fontes da obra</h3>
+            <p className="muted">
+              {[...(p.connections?.chats ?? []).map((c) => c.name), p.connections?.account?.name]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <button className="btn" onClick={() => open("linked")}>
+            Conferir período
+          </button>
+        </section>
+      )}
       <div className="tabs">
         <button type="button" className={history ? "" : "active"} onClick={() => set(false)}>
           Pendentes ({pending(p)})
@@ -280,8 +300,9 @@ export function InboxView(props: Props) {
           );
         })}
       </div>
-      {modal === "import" && (
+      {(modal === "import" || modal === "linked") && (
         <Import
+          linked={modal === "linked"}
           {...props}
           close={close}
           onDone={() => {

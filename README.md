@@ -31,13 +31,19 @@ Ask **O que vence até sexta?** to find upcoming work, late reimbursements and p
 
 ![The local assistant lists deadlines, overdue expenses and crew payments through Friday.](screenshots/assistant.png)
 
+### Connect a renovation to its WhatsApp group and bank account
+
+In **Integrações**, pair the company phone by QR or code. Link a group to the job and match contacts to the client, crew and suppliers. Connect an existing Saldo profile or set up Pluggy and choose the account for this job. The demo uses fictional contacts and accounts. The private server needs the corresponding `wacli` and `saldo` executables.
+
+![A WhatsApp group linked to the Pinheiros renovation and a contact linked to the client.](screenshots/connections.png)
+
 ### Turn messages and bank entries into reviewed changes
 
 A message says the electrical work is 80% complete. Another requests a shelf. **Caixa de entrada** shows the original evidence next to the suggested update. Review, correct or decline each suggestion. The shelf starts as a draft change order. The contract price changes only after approval.
 
 ![Two example WhatsApp messages awaiting review in the contractor inbox.](screenshots/inbox.png)
 
-The local assistant uses rules and recorded amounts. Optional OpenAI support can interpret a brief, a question or selected site evidence. Optional WhatsApp and Saldo imports read a selected period through local command-line tools. Canteiro never sends messages or initiates transfers. [Review the data flow and setup](docs/intelligence.md).
+When a client writes “Paguei o sinal”, open **Caixa de entrada → Conferir período** to compare the message with posted transactions. Use the local suggestions or authorize OpenAI to compare up to 20 selected records. Check the original amount, date and payer before confirming a match. Canteiro never sends messages or initiates transfers. [Review the data flow and setup](docs/intelligence.md).
 
 ### Take the diary to the site and share the result
 

@@ -31,6 +31,7 @@ test("each page fits narrow and wide screens for active and completed jobs", asy
       "handover",
       "history",
       "settings",
+      "connections",
     ]) {
       const previous = await page.locator("main").elementHandle();
       await page.evaluate(

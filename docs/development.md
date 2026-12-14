@@ -35,6 +35,8 @@ flowchart LR
   F --> DB
   I --> DB
   S -->|Selected period| R[Read-only WhatsApp and Saldo]
+  S -->|Owner settings| A[(Separate credentials database)]
+  S -->|Explicit pairing and sync| B[wacli and Saldo CLI]
   S -->|Optional, with consent| M[OpenAI]
 ```
 
@@ -42,6 +44,7 @@ flowchart LR
 - [src/server/app.ts](../src/server/app.ts) checks host, origin, sessions and project tokens. [src/domain/portal.ts](../src/domain/portal.ts) constructs the client report. The file endpoint checks each request against the project's currently published attachments.
 - [src/server/storage.ts](../src/server/storage.ts) keeps a single versioned JSON workspace, a revision log, file blobs and hashed access credentials. Each business command runs under an immediate SQLite transaction. A stale revision gets HTTP 409. A retry with the same operation key returns the prior selection. Keep keys stable when retrying a request. The event log records who changed which project and when. It is not a full event store.
 - [src/domain/workspace.ts](../src/domain/workspace.ts) routes validated owner commands to planning, finance, assistant and site modules. Project status and task completion are distinct. Physical progress uses planned task duration. The financial projection uses integer centavos, committed costs, incurred costs and payments.
+- [src/connections](../src/connections) holds installation settings, scoped pairing operations and Saldo diagnostics. Project links identify group members by exact ID. The credentials database is separate from the workspace backup. The integration browser test runs a private server with only fixture executables on PATH and simulated OpenAI responses.
 - [src/intelligence](../src/intelligence) keeps previews separate from confirmed changes. Connectors run on the server. The model receives only a selected request and its documented context. API keys stay on the server.
 - [src/server/backup.ts](../src/server/backup.ts) copies the live SQLite database, clears sessions and project links from the copy and checks integrity. The database is designed for a single company and server process. Larger installations should measure workspace size, response times and concurrent edits before changing the storage model.
 
@@ -53,6 +56,7 @@ flowchart LR
 | Plans, scheduling and site resources | [Calendar](../tests/planning.test.ts), [resources](../tests/planning-resources.test.ts), [browser](../e2e/planning.spec.ts) |
 | Pricing, approvals, payments, reimbursements and projections | [Domain](../tests/finance.test.ts), [browser](../e2e/finance.spec.ts) |
 | Local assistance and optional integrations | [Review](../tests/intelligence.test.ts), [service fixtures](../tests/intelligence-services.test.ts), [browser](../e2e/intelligence.spec.ts) |
+| Connection settings, identity, joint review and backups | [Privacy](../tests/connections.test.ts), [WhatsApp](../tests/pairing.test.ts), [Saldo](../tests/saldo-settings.test.ts), [analysis](../tests/analysis.test.ts), [browser](../e2e/connections.spec.ts) |
 | Publication, photos, warranty, acceptance and client decisions | [Domain](../tests/domain.test.ts), [site](../tests/site.test.ts), [browser](../e2e/site.spec.ts) |
 
 For a first trial, follow the [pilot checklist](usage.md#piloto). Only use invented examples in public issues, screenshots and CI logs.

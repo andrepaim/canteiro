@@ -1,8 +1,10 @@
+import type { Connections } from "../connections/model.ts";
 import type { Finance } from "../finance/model.ts";
 import type { Inbox } from "../intelligence/model.ts";
 import type { Planning } from "../planning/model.ts";
 import type { Site } from "../site/model.ts";
 export interface Project {
+  connections?: Connections;
   id: string;
   name: string;
   client: string;
@@ -47,6 +49,7 @@ export type Page =
   | "reports"
   | "history"
   | "documents"
+  | "connections"
   | "settings";
 export type Send = (type: string, data?: unknown) => Promise<boolean>;
 export interface ModuleProps {

@@ -26,6 +26,8 @@ Use `npm start` para iniciar a [instalação persistente](http://127.0.0.1:4330)
 
 O servidor lê variáveis de ambiente do processo. Evite gravar senhas, conversas ou dados bancários na árvore do repositório. O banco e os backups contêm dados privados em texto legível e anexos originais. Use armazenamento protegido, com criptografia de disco e acesso restrito.
 
+O arquivo `canteiro.sqlite.connections.sqlite` em `CANTEIRO_DATA` guarda as opções da instalação e as credenciais digitadas em **Integrações**. Os valores ficam em texto legível no servidor. Restrinja o diretório ao usuário do serviço e proteja o disco. O comando `npm run backup` exclui esse arquivo e os perfis externos do wacli e do Saldo. As associações da obra, mensagens importadas e conciliações fazem parte do backup. Ao restaurar em outro servidor, reconfigure os serviços e confira os identificadores antes da próxima leitura.
+
 ## Acesso por celular ou cliente externo
 
 O servidor escuta somente em 127.0.0.1. Para acesso externo, configure um domínio dedicado com TLS e um proxy reverso no mesmo host. Use o servidor persistente. Nunca encaminhe a demonstração. Um exemplo para o Caddy, com o nome do host reservado para ilustração, é o seguinte.

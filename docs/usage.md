@@ -8,6 +8,10 @@ Em **Configurações**, informe a empresa e o saldo anterior a todos os lançame
 
 A faixa superior troca a obra selecionada. A seta circular atualiza os dados depois de uma alteração feita em outro navegador. No celular, **Mais** abre o menu completo. Se houver um conflito de revisões, confira os valores atualizados antes de reenviar.
 
+## Conectar o WhatsApp e o Saldo
+
+Em **Integrações**, conecte o WhatsApp e o Saldo da empresa. Vincule o grupo à obra, associe cada contato ao cliente, profissional ou fornecedor e escolha a conta padrão. Em **Caixa de entrada → Conferir período**, escolha as fontes e revise a prévia. A análise conjunta com OpenAI é opcional. Veja o [passo a passo de configuração e revisão](intelligence.md#conectar-a-empresa-e-selecionar-fontes-por-obra).
+
 ## Montar o plano e combinar o preço
 
 1. Selecione **Criar com o assistente** e descreva os ambientes. Por exemplo, “Cozinha de 12 m², retirar o revestimento antigo, trocar tomadas, assentar piso e pintar”.

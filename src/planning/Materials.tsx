@@ -1,5 +1,6 @@
 import { CalendarClock, PackageCheck, Plus, RotateCcw, ShoppingCart, Store } from "lucide-react";
 import { useState } from "react";
+import { PersonLink } from "../connections/Directory.tsx";
 import { brl, day } from "../domain/common.ts";
 import type { ModuleProps } from "../domain/types.ts";
 import { Badge, Empty, Field } from "../ui/common.tsx";
@@ -473,6 +474,7 @@ export function Materials(props: ModuleProps) {
                 <div>
                   <strong>{s.name}</strong>
                   <small className="pl-sub">{s.contact || "Sem contato"}</small>
+                  <PersonLink props={props} person={"supplier:" + s.id} />
                 </div>
                 <Edit label={s.name} action={() => open({ kind: "supplier", supplier: s })} />
               </div>

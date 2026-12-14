@@ -1,0 +1,43 @@
+.intelligence .ai-analysis {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ai-analysis summary svg {
+  color: var(--accent);
+  margin-right: 4px;
+}
+.ai-analysis .ai-review-set {
+  display: grid;
+  gap: 12px;
+}
+.ai-analysis .ai-choices {
+  max-height: 36dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+.ai-analysis .ai-choices label {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.ai-analysis .ai-choices label > span {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+}
+.ai-analysis .ai-reason {
+  white-space: pre-line;
+  font-weight: 500;
+  color: var(--ink);
+}
+.ai-analysis .ai-excerpt {
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 450;
+  padding: 6px 10px;
+  border-radius: 6px;
+}

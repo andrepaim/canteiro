@@ -1,15 +1,52 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Directory } from "../connections/Directory.tsx";
+import { type Account, people } from "../connections/model.ts";
 import { day, shift } from "../domain/common.ts";
 import type { Suggestion } from "../domain/types.ts";
 import { Badge, Field, Modal } from "../ui/common.tsx";
+import { Analysis } from "./Analysis.tsx";
 import { api, explain, type Props, Text } from "./fields.tsx";
 import { describeSuggestion, examples, fromMessage, labels, manualStatement, probableProject } from "./intake.ts";
 import { duplicate } from "./model.ts";
 import type { Candidate } from "./schema.ts";
 
 type Item = { id: string; candidate: Candidate; notice: string; selected: boolean; duplicate: boolean };
-type Chat = { id: string; name: string };
+function AccountSelect({ account, choose }: { account: string; choose: (id: string) => void }) {
+  const [accounts, load] = useState<Account[]>(),
+    [error, fail] = useState("");
+  useEffect(() => {
+    let active = true;
+    api<Account[]>("saldo/accounts")
+      .then((list) => {
+        if (active) load(list);
+      })
+      .catch((e) => {
+        if (active) fail(explain(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (error || (accounts && account !== "*" && !accounts.some((a) => a.id === account))) choose("");
+  }, [accounts, account, choose, error]);
+  return error ? (
+    <p className="inline-error">{error}</p>
+  ) : (
+    <Field label="Conta do Saldo">
+      <select required value={accounts ? account : ""} onChange={(e) => choose(e.target.value)}>
+        <option value="">Escolha uma conta</option>
+        {accounts?.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name} · {a.id.slice(-6)}
+          </option>
+        ))}
+        <option value="*">Todas as contas</option>
+      </select>
+    </Field>
+  );
+}
 type Reading = { items: Candidate[]; skipped: number; syncedAt: string };
 
 async function manualRef(...parts: string[]) {
@@ -27,8 +64,23 @@ export function Import({
   go,
   close,
   onDone,
-}: Props & { close: () => void; onDone: () => void }) {
-  const [source, choose] = useState("Exemplos");
+  linked,
+}: Props & { linked: boolean; close: () => void; onDone: () => void }) {
+  const links = p.connections?.chats.filter((c) => c.kind !== "contact") ?? [];
+  const bank = p.connections?.account;
+  const [ids, check] = useState(() => links.map((c) => c.id));
+  const [includeBank, include] = useState(!!bank);
+  const [source, choose] = useState(
+    linked
+      ? "Vínculos"
+      : options.WhatsApp
+        ? "WhatsApp"
+        : options.Saldo
+          ? "Saldo"
+          : options.demo
+            ? "Exemplos"
+            : "Conversa",
+  );
   const [text, set] = useState("");
   const [author, rename] = useState("");
   const [date, changeDay] = useState(today);
@@ -37,40 +89,69 @@ export function Import({
   const [busy, wait] = useState(false);
   const [from, start] = useState(shift(today, -6));
   const [to, end] = useState(today);
-  const [list, setList] = useState<Chat[]>();
+
   const [chat, pick] = useState("");
-  const [account, filter] = useState("");
+  const [account, filter] = useState(bank?.id ?? "");
   const [fileId, select] = useState("");
   const [remote, allow] = useState(false);
   const [note, explainRead] = useState("");
-  const live = source === "WhatsApp" || source === "Saldo";
+  const sources = source === "Vínculos";
+  const live = source === "WhatsApp" || source === "Saldo" || sources;
+  const selectedLinks = links.filter((c) => ids.includes(c.id) && (options.demo || options.WhatsApp));
+  const selectedBank = includeBank && bank && (options.Saldo || options.demo);
+  const [statement, addStatement] = useState("");
   const manual = source === "Conversa" || source === "Campo";
   const count = rows?.filter((r) => r.selected).length;
-  async function load() {
-    wait(true);
-    fail("");
-    try {
-      setList(await api<Chat[]>("chats", {}));
-    } catch (e) {
-      fail(explain(e));
-    } finally {
-      wait(false);
-    }
-  }
   async function read(): Promise<Candidate[]> {
     if (source === "Exemplos") return examples(p, today);
     if (source === "Extrato") return manualStatement(p, text, today);
     if (live) {
-      const result = await api<Reading>("read", {
-        projectId: p.id,
-        source,
-        from,
-        to,
-        chat: chat || undefined,
-        account: account || undefined,
-      });
-      explainRead(`Sincronização • ${result.syncedAt} · ${result.skipped} registros fora dos critérios.`);
-      return result.items;
+      if (from > to) throw Error("Confira o período selecionado.");
+      if (sources && options.demo) {
+        if (to < today) return [];
+        const sample = examples(p, today);
+        const peopleList = people(p);
+        return [
+          ...selectedLinks.map((c, i) => ({
+            ...sample[i % 4],
+            ref: "demo:" + c.id,
+            author: peopleList.find((x) => x.id === c.person)?.name ?? c.name,
+            context: c.name + " · Demonstração",
+          })),
+          ...(selectedBank ? sample.slice(-1) : []),
+        ];
+      }
+      const result: Candidate[] = [],
+        notes: string[] = [];
+      const readOne = async (name: string, kind: "Saldo" | "WhatsApp", id: string) => {
+        const r = await api<Reading>("read", {
+          projectId: p.id,
+          source: kind,
+          from,
+          to,
+          ...(kind === "WhatsApp" ? { chat: id } : { account: id === "*" ? undefined : id }),
+        });
+        result.push(...r.items);
+        if (result.length > 100) throw Error("Mais de 100 registros. Reduza o período ou selecione menos fontes.");
+        notes.push(
+          name +
+            " · " +
+            r.items.length +
+            (r.items.length === 1 ? " registro" : " registros") +
+            " · " +
+            (Number.isNaN(Date.parse(r.syncedAt))
+              ? r.syncedAt
+              : "Sincronizado em " + new Date(r.syncedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })) +
+            (r.skipped ? " · " + r.skipped + " fora dos critérios" : ""),
+        );
+      };
+      if (sources) {
+        for (const c of selectedLinks) await readOne(c.name, "WhatsApp", c.id);
+        if (selectedBank && bank) await readOne(bank.name, "Saldo", bank.id);
+      } else if (source === "WhatsApp") await readOne(source, "WhatsApp", chat);
+      else await readOne("Saldo", "Saldo", account);
+      explainRead(notes.join(" / "));
+      return result;
     }
     if (source === "Campo" && remote) {
       const data = await api<{ evidence: string; proposal: Suggestion }>("model", {
@@ -103,7 +184,7 @@ export function Import({
             .map((s) => s.trim())
             .filter(Boolean);
     if (lines.length > 100) throw Error("Cole até 100 mensagens por vez.");
-    return Promise.all(
+    const messages = await Promise.all(
       lines.map(async (line) =>
         fromMessage(p, {
           origin: source === "Campo" ? "Campo" : "WhatsApp",
@@ -115,6 +196,9 @@ export function Import({
         }),
       ),
     );
+    return source === "Conversa" && statement.trim()
+      ? [...messages, ...manualStatement(p, statement, today)]
+      : messages;
   }
   async function inspect() {
     wait(true);
@@ -122,7 +206,8 @@ export function Import({
     explainRead("");
     try {
       const items = await read();
-      if (!items.length || items.length > 100) throw Error("Selecione de 1 a 100 registros para importar.");
+      if (!items.length) throw Error("Nenhum registro encontrado. Confira a sincronização e o período.");
+      if (items.length > 100) throw Error("Selecione até 100 registros por vez.");
       const seen = new Set<string>();
       preview(
         items.map((candidate) => {
@@ -167,6 +252,22 @@ export function Import({
             Destino • <strong>{p.name}</strong>. Cada registro entrará na fila para revisão.
           </p>
           {note && <small>{note}</small>}
+          <div className="actions">
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => preview(rows.map((r) => ({ ...r, selected: !r.duplicate })))}
+            >
+              Selecionar disponíveis
+            </button>
+            <button
+              type="button"
+              className="btn small ghost"
+              onClick={() => preview(rows.map((r) => ({ ...r, selected: false })))}
+            >
+              Limpar seleção
+            </button>
+          </div>
           <div className="ai-preview">
             {rows.map(({ id, candidate: c, notice, duplicate, selected }, i) => (
               <label key={id} className="ai-check">
@@ -181,13 +282,28 @@ export function Import({
                     {labels[c.suggestion.kind]} · {describeSuggestion(p, c.suggestion)}
                   </strong>
                   <small>
-                    {c.author} · {day(c.day)} · {c.text.slice(0, 200)}
+                    {c.author} · {day(c.day)} · {c.text}
                   </small>
+                  {c.context && <small>{c.context}</small>}
                   <Badge tone={duplicate ? "neutral" : selected ? "info" : "warn"}>{notice}</Badge>
                 </span>
               </label>
             ))}
           </div>
+          {options.model && (
+            <Analysis
+              project={p}
+              items={rows.filter((r) => r.selected).map((r) => r.candidate)}
+              onResult={(items) =>
+                preview(
+                  rows.map((r) => ({
+                    ...r,
+                    candidate: r.selected ? (items.find((c) => c.ref === r.candidate.ref) ?? r.candidate) : r.candidate,
+                  })),
+                )
+              }
+            />
+          )}
           <div className="row">
             <button type="button" className="btn ghost" disabled={busy} onClick={() => preview(undefined)}>
               <ArrowLeft />
@@ -213,11 +329,13 @@ export function Import({
               onChange={(e) => {
                 choose(e.target.value);
                 set("");
+                addStatement("");
                 fail("");
                 select("");
                 allow(false);
               }}
             >
+              {(links.length > 0 || bank || linked) && <option value="Vínculos">Fontes vinculadas à obra</option>}
               <option>Exemplos</option>
               <option value="Conversa">WhatsApp • colar mensagens</option>
               <option value="Extrato">Saldo • colar extrato</option>
@@ -299,6 +417,21 @@ export function Import({
               )}
             </>
           )}
+          {source === "Conversa" && (
+            <details>
+              <summary>Comparar com extrato do Saldo</summary>
+              <Field
+                label="Movimentos do Saldo"
+                hint="Uma linha por movimento efetivado. Use o ID original do extrato."
+              >
+                <textarea
+                  placeholder="ID;AAAA-MM-DD;valor;contraparte;descrição"
+                  value={statement}
+                  onChange={(e) => addStatement(e.target.value)}
+                />
+              </Field>
+            </details>
+          )}
           {live && (
             <>
               <div className="form-grid">
@@ -309,38 +442,73 @@ export function Import({
                   <input type="date" required max={today} value={to} onChange={(e) => end(e.target.value)} />
                 </Field>
               </div>
-              {source === "WhatsApp" ? (
-                list ? (
-                  <Field label="Conversa">
-                    <select value={chat} required onChange={(e) => pick(e.target.value)}>
-                      <option value="">Escolha uma conversa</option>
-                      {list.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                ) : (
-                  <button type="button" className="btn" disabled={busy} onClick={load}>
-                    Listar conversas locais
+              {sources ? (
+                <div className="stack">
+                  {options.demo && <Badge tone="info">Simulação · registros fictícios de hoje</Badge>}
+                  {links.map((c) => (
+                    <label className="ai-check" key={c.id}>
+                      <input
+                        type="checkbox"
+                        disabled={!options.demo && !options.WhatsApp}
+                        checked={selectedLinks.includes(c)}
+                        onChange={(e) => check(e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))}
+                      />
+                      {c.name} · WhatsApp
+                    </label>
+                  ))}
+                  {bank && (
+                    <label className="ai-check">
+                      <input
+                        type="checkbox"
+                        checked={!!selectedBank}
+                        disabled={!options.Saldo && !options.demo}
+                        onChange={(e) => include(e.target.checked)}
+                      />
+                      {bank.name} · Saldo
+                    </label>
+                  )}
+                  {!selectedLinks.length && !selectedBank && (
+                    <p>Selecione uma fonte ativa. Contatos sem conversa só identificam participantes de grupos.</p>
+                  )}
+                  <button type="button" className="text-link" onClick={() => go("connections")}>
+                    Gerenciar vínculos
                   </button>
-                )
+                </div>
+              ) : source === "WhatsApp" ? (
+                <Directory
+                  demo={false}
+                  selected={chat}
+                  onSelect={(c) => {
+                    fail(c.kind === "contact" ? "Selecione uma conversa sincronizada." : "");
+                    pick(c.kind === "contact" ? "" : c.id);
+                  }}
+                />
               ) : (
-                <Field label="ID da conta no Saldo" hint="Em branco consulta todas as contas.">
-                  <input value={account} maxLength={180} onChange={(e) => filter(e.target.value)} />
-                </Field>
+                <AccountSelect account={account} choose={filter} />
               )}
               <small>
                 Somente leitura do arquivo local. Até 31 dias e 100 registros.{" "}
-                {source === "WhatsApp" ? "Apenas texto e legendas." : "Somente movimentos efetivados em reais."}
+                {sources
+                  ? "Mensagens, legendas e movimentos efetivados em reais."
+                  : source === "WhatsApp"
+                    ? "Apenas texto e legendas."
+                    : "Somente movimentos efetivados em reais."}
               </small>
             </>
           )}
           {error && <p role="alert">{error}</p>}
           <div className="row">
             <small>Nenhum envio de mensagens ou transação bancária.</small>
-            <button className="btn primary" type="submit" disabled={busy || (source === "WhatsApp" && !chat)}>
+            <button
+              className="btn primary"
+              type="submit"
+              disabled={
+                busy ||
+                (source === "WhatsApp" && !chat) ||
+                (source === "Saldo" && !account) ||
+                (sources && !selectedLinks.length && !selectedBank)
+              }
+            >
               {busy ? "Lendo…" : "Ver prévia"} <ArrowRight />
             </button>
           </div>

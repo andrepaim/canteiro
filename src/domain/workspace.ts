@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bind } from "../connections/model.ts";
 import * as finance from "../finance/model.ts";
 import * as intelligence from "../intelligence/model.ts";
 import * as planning from "../planning/model.ts";
@@ -110,6 +111,8 @@ export function applyOwner(
       throw Error("A obra não pode começar depois da entrega.");
     if ((["name", "client", "address", "start", "end"] as const).some((field) => shape[field] !== project[field]))
       withdrawQuote(project);
+    if (project.connections && project.client !== shape.client)
+      project.connections.chats = project.connections.chats.filter((c) => c.person !== "client");
     Object.assign(project, shape, { status: project.site.handoverDay ? "Entregue" : shape.status });
   } else if (type.startsWith("plan.")) planning.apply(ctx, type, data);
   else if (type.startsWith("finance.")) finance.apply(ctx, type, data);
@@ -117,7 +120,8 @@ export function applyOwner(
     if (type === "site.handover" && planning.tasks(project).some((t) => t.progress < 100))
       throw Error("Conclua todas as tarefas antes da entrega.");
     site.apply(ctx, type, data);
-  } else if (type.startsWith("ai.")) intelligence.apply(ctx, type, data);
+  } else if (type.startsWith("connection.")) bind(project, type, data);
+  else if (type.startsWith("ai.")) intelligence.apply(ctx, type, data);
   else throw Error("Comando desconhecido.");
   return project.id;
 }

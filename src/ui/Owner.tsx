@@ -15,6 +15,7 @@ import {
   type LucideIcon,
   Menu,
   Package,
+  Plug,
   Plus,
   RefreshCw,
   Settings2,
@@ -32,6 +33,7 @@ import { HttpError, message, request, type State } from "./api.ts";
 import { Field, Modal } from "./common.tsx";
 import { Dashboard, Portfolio, Settings } from "./Overview.tsx";
 
+const Connections = lazy(() => import("../connections/Connections.tsx").then((m) => ({ default: m.Connections })));
 const Plan = lazy(() => import("../planning/View.tsx").then((m) => ({ default: m.View })));
 const Finance = lazy(() => import("../finance/View.tsx").then((m) => ({ default: m.View })));
 const Intelligence = lazy(() => import("../intelligence/View.tsx").then((m) => ({ default: m.View })));
@@ -54,10 +56,11 @@ const menu: Record<Page, [string, LucideIcon]> = {
   reports: ["Área do cliente", FileText],
   history: ["Histórico", History],
   documents: ["Arquivos", FolderClosed],
+  connections: ["Integrações", Plug],
   settings: ["Configurações", Settings2],
 };
 const sections: [string, Page[]][] = [
-  ["", ["portfolio", "summary", "inbox"]],
+  ["", ["portfolio", "summary", "inbox", "connections"]],
   ["Planejamento", ["plan", "schedule", "team", "materials"]],
   ["Comercial", ["budget", "finance", "changes"]],
   ["Acompanhamento", ["diary", "documents", "reports", "handover"]],
@@ -152,7 +155,11 @@ export function Owner({
   const [, id, tab] = hash.split("/");
   const p = w.projects.find((o) => o.id === id) ?? w.projects[0];
   const page: Page =
-    tab && Object.hasOwn(menu, tab) && (p || tab === "settings") ? (tab as Page) : p ? "summary" : "portfolio";
+    tab && Object.hasOwn(menu, tab) && (p || tab === "settings" || tab === "connections")
+      ? (tab as Page)
+      : p
+        ? "summary"
+        : "portfolio";
   const [edit, editing] = useState<string>(),
     [drawer, open] = useState(false),
     [error, fail] = useState(""),
@@ -232,7 +239,7 @@ export function Owner({
   }
   const props: ModuleProps = { workspace: w, project: p, page, send, today, go };
   function button(target: Page, short?: string) {
-    if (!p && !["portfolio", "settings"].includes(target)) return null;
+    if (!p && !["portfolio", "settings", "connections"].includes(target)) return null;
     const [label, Icon] = menu[target];
     return (
       <button key={target} aria-current={page === target ? "page" : undefined} onClick={() => go(target)}>
@@ -243,7 +250,20 @@ export function Owner({
     );
   }
   function content() {
-    if (page === "settings") return <Settings state={state} send={send} />;
+    if (page === "settings" || page === "connections")
+      return (
+        <div className="stack">
+          <div className="tabs">
+            <button className={page === "settings" ? "active" : ""} onClick={() => go("settings")}>
+              Empresa e histórico
+            </button>
+            <button className={page === "connections" ? "active" : ""} onClick={() => go("connections")}>
+              Integrações e contas
+            </button>
+          </div>
+          {page === "connections" ? <Connections {...props} /> : <Settings state={state} send={send} />}
+        </div>
+      );
     if (page === "portfolio" || !p) return <Portfolio state={state} go={go} create={() => editing("new")} />;
     if (page === "summary") return <Dashboard {...props} edit={() => editing(p.id)} />;
     if (["team", "materials", "plan", "schedule"].includes(page)) return <Plan {...props} />;
