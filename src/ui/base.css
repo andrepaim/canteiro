@@ -123,7 +123,7 @@ hr {
   border-top: 1px solid var(--line);
   margin: 16px 0;
 }
-input:not([type="checkbox"], [type="radio"], [type="range"]),
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
 select,
 textarea {
   background: white;
@@ -521,7 +521,7 @@ dialog::backdrop {
   .modal-head {
     padding: 10px 15px;
   }
-  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
   select,
   textarea {
     font-size: 16px;
