@@ -9,6 +9,7 @@ import { distance, isoDate, label } from "../domain/common.ts";
 import type { Project } from "../domain/types.ts";
 import { fromMessage, fromMovement } from "./intake.ts";
 
+import { transcribe } from "./voice.ts";
 export const periodSchema = z.strictObject({
   projectId: label,
   source: z.enum(["WhatsApp", "Saldo"]),
@@ -16,6 +17,7 @@ export const periodSchema = z.strictObject({
   to: isoDate,
   chat: label.optional(),
   account: label.optional(),
+  audio: z.boolean().optional(),
 });
 
 function error(problem: string) {
@@ -46,7 +48,23 @@ export async function read(p: Project, today: string, input: z.infer<typeof peri
     if (!result.ok) throw error(result.refusal.problem);
     const { messages, rows, syncedAt } = result.value;
     check(messages.length);
+    const transcripts = input.audio ? await transcribe(run, messages) : new Map<string, string>();
+    const ref = (id: string) =>
+      "wa:" +
+      createHash("sha256")
+        .update(JSON.stringify([chat, id]))
+        .digest("hex");
     const items = messages.map((m) => {
+      const caption = m.text?.trim() || m.attachment?.caption?.trim();
+      const transcript = transcripts.get(m.message);
+      const media = m.attachment?.kind;
+      const missing = !!media && !transcript && !caption;
+      const reason =
+        media === "audio"
+          ? input.audio
+            ? "Áudio sem transcrição disponível"
+            : "Áudio sem transcrição"
+          : "Anexo sem legenda";
       const who = whatsappAuthor(
         p,
         chat,
@@ -55,16 +73,21 @@ export async function read(p: Project, today: string, input: z.infer<typeof peri
         m.fromOwner,
       );
       return fromMessage(p, {
-        ref:
-          "wa:" +
-          createHash("sha256")
-            .update(JSON.stringify([m.conversation, m.message]))
-            .digest("hex"),
+        ref: ref(m.message),
+        source: {
+          thread: createHash("sha256").update(chat).digest("hex"),
+          at: m.at,
+          reply: m.quotes ? ref(m.quotes) : undefined,
+          owner: m.fromOwner,
+          media,
+          transcript: !!transcript,
+          missing,
+        },
         day: dayIn(m.at, jobTimeZone),
         author: who.author,
         origin: "WhatsApp",
         context: `${who.source} · ${timeIn(m.at, jobTimeZone)}${m.edited ? " · editada" : ""}${m.forwarded ? " · encaminhada" : ""}`,
-        text: (m.text || m.attachment?.caption || "") + (m.attachment ? " [anexo não baixado]" : ""),
+        text: transcript && caption ? `${caption}\n${transcript}` : transcript || caption || reason,
       });
     });
     return { items, skipped: rows - items.length, syncedAt: syncedAt || "Sem registro de sincronização" };

@@ -61,7 +61,15 @@ Na [instalação privada](deployment.md), abra **Configurações → Integraçõ
 
 Em **Caixa de entrada → Conferir período**, marque as conversas e a conta, escolha as datas e use **Ver prévia**. Para uma consulta avulsa, use **Importar**. Para comparar mensagens coladas com movimentos colados, abra **Comparar com extrato do Saldo** no formulário do WhatsApp.
 
-Os conectores do Work Ledger validam as leituras locais com `--json --read-only`. O WhatsApp fornece textos e legendas, sem baixar anexos. O Saldo fornece movimentos efetivados em reais. Confira a data da última sincronização de cada fonte. Nenhuma rotina importa dados em segundo plano. Use até 31 dias e 100 registros por prévia. Reduza as fontes ou cole trechos se o volume for maior. O filtro do extrato usa as datas do Saldo. Os registros da obra seguem o fuso de São Paulo. Um movimento perto da meia-noite UTC pode aparecer no dia civil anterior.
+Os conectores do Work Ledger validam as leituras locais com `--json --read-only`. O WhatsApp fornece textos e legendas. A opção de transcrição permite baixar áudios temporariamente. O Saldo fornece movimentos efetivados em reais. Confira a data da última sincronização de cada fonte. Nenhuma rotina importa dados em segundo plano. Use até 31 dias e 100 registros por prévia. Reduza as fontes ou cole trechos se o volume for maior. O filtro do extrato usa as datas do Saldo. Os registros da obra seguem o fuso de São Paulo. Um movimento perto da meia-noite UTC pode aparecer no dia civil anterior.
+
+### Transcrição local
+
+No servidor privado com `uv` e um shell POSIX, execute `npm run setup:voice`. A instalação prepara Python 3.11 e faster-whisper em `~/.local/share/canteiro/whisper-env` e baixa o modelo multilíngue `small` uma vez. O processamento usa a CPU e o modelo local em português. Para uma instalação própria, defina `CANTEIRO_VOICE_PYTHON` com o caminho do interpretador e `CANTEIRO_VOICE_MODEL` com o modelo já disponível localmente. Reinicie o servidor após atualizar o código ou o ambiente.
+
+Em **Conferir período**, marque **Transcrever áudios neste computador** antes da prévia. O wacli pode buscar os arquivos no WhatsApp. O Canteiro apaga as cópias temporárias ao terminar. O limite é de 30 áudios por conversa, 12 MB, dez minutos e 4.000 caracteres por gravação. Áudios expirados, ilegíveis ou sem fala reconhecida ficam sem transcrição. Anexos sem conteúdo legível ficam fora da análise. Confira nomes, valores, medidas e datas na gravação original.
+
+Em **Campo** e **Assistente → Criar plano**, selecione um áudio da obra e use **Transcrever neste computador**. Revise o texto antes de permitir o envio. A transcrição local dispensa chave de API e mantém a gravação fora da consulta ao ChatGPT.
 
 ### Configuração pelo servidor
 
@@ -79,21 +87,26 @@ As opções salvas na interface têm prioridade sobre os valores iniciais do amb
 3. Volte a **Integrações**. Confira a conta e escolha o **Modelo do ChatGPT**. O primeiro modelo disponível vem selecionado. **Atualizar modelos** consulta a lista da conta sem enviar dados da obra. Se o acesso ao plano estiver pendente, escolha **Autorizar plano**.
 4. A seleção vale para todas as obras. **Adicionar outra conta** cria um vínculo separado. **Usar conta** alterna entre sessões. **Sair do ChatGPT** solicita a revogação e apaga os tokens locais. **Entrar novamente** reutiliza o cadastro da conta. Se a revogação não for confirmada, confira o acesso nas configurações do ChatGPT.
 
-Cada envio exige consentimento e pode consumir o plano ou os créditos da conta. Confira se o material pode ser compartilhado. Em caso de limite, [gerencie o uso](https://chatgpt.com/settings/usage) ou continue com as sugestões locais. A disponibilidade depende da conta, do modelo e das [limitações do plano](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Use o ditado local para áudio. Imagens e PDFs exigem um modelo compatível.
+Cada envio exige consentimento e pode consumir o plano ou os créditos da conta. Confira se o material pode ser compartilhado. Em caso de limite, [gerencie o uso](https://chatgpt.com/settings/usage) ou continue com as sugestões locais. A disponibilidade depende da conta, do modelo e das [limitações do plano](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Para áudio, use o ditado ou a transcrição local. Imagens e PDFs exigem um modelo compatível.
 
 **Instalações anteriores** podem manter sua configuração existente de API (`CANTEIRO_OPENAI_KEY` e `CANTEIRO_OPENAI_MODEL` ou uma chave já salva) até o primeiro login validado. A partir dele, o Canteiro usa somente a conta ChatGPT para consultas externas. Sair, perder a autorização ou atingir a cota não reativa cobranças pela API. Use **Remover chave anterior** para apagar uma chave salva no Canteiro. A configuração do ambiente do servidor continua sob controle do administrador.
 
 ## Revisar com IA
 
-Em **Analisar seleção com OpenAI**, escolha até 20 linhas da prévia. Compare a interpretação com a evidência, confira ambiguidades e selecione o que quer usar. A análise pode apontar mensagens relacionadas a movimentos, propor mudanças em tarefas e sugerir uma conta a conciliar. Os campos originais do movimento permanecem intactos. **Usar na prévia** altera apenas as sugestões. **Importar seleção** cria itens para revisar. Cada alteração da obra ainda depende de confirmação.
+Quando a prévia inclui WhatsApp, abra **Conferir mensagens e movimentos** e desmarque qualquer conteúdo que não queira salvar ou enviar. Com sua autorização, **Analisar com OpenAI** considera até 100 registros, separa conversas, organiza mensagens e respostas por horário e agrupa evidências de uma mesma providência. Uma conversa pode resultar em zero sugestões. **Revisar sem IA** mantém ocorrências genéricas desmarcadas.
+
+Confira **Ver evidência** e use **Salvar e revisar**. As mensagens selecionadas e suas transcrições ficam em **Conversas do WhatsApp** na obra. Apenas as propostas marcadas entram na fila. Na nova leitura de um período, a opção de substituição remove somente pendências do WhatsApp com todas as evidências disponíveis na seleção. A troca ocorre junto com o salvamento. Decisões anteriores e lançamentos confirmados são preservados.
+
+Para extrato isolado ou exemplos, em **Analisar seleção com OpenAI**, escolha até 20 linhas da prévia. Compare a interpretação com a evidência, confira ambiguidades e selecione o que quer usar. A análise pode apontar mensagens relacionadas a movimentos, propor mudanças em tarefas e sugerir uma conta a conciliar. Os campos originais do movimento permanecem intactos. **Usar na prévia** altera apenas as sugestões. **Importar seleção** cria itens para revisar. Cada alteração da obra ainda depende de confirmação.
 
 | Ação | Dados enviados |
 | --- | --- |
-| Analisar seleção | Texto das mensagens, data de referência, nomes de até 80 tarefas e 80 pedidos, prazos e progresso. Para movimentos e contas elegíveis, seguem códigos temporários de contraparte e valor, sentido, tipo de conta e datas relativas. Descrições e identificadores do extrato ficam no servidor. O filtro de texto tenta ocultar dados conhecidos, mas pode deixar dados pessoais nas mensagens e nos nomes. |
+| Analisar conversa ou seleção | Textos, transcrições selecionadas, horários, códigos de conversa e autor, relações de resposta, data de referência, nomes de até 80 tarefas e 80 pedidos, prazos e progresso. Para movimentos e contas elegíveis, seguem códigos temporários de contraparte e valor, sentido, tipo de conta e datas relativas. Descrições e identificadores do extrato ficam no servidor. O filtro de texto tenta ocultar dados conhecidos, mas pode deixar dados pessoais nas mensagens e nos nomes. |
 | Gerar plano com OpenAI | Descrição e data de referência. |
 | Consultar com OpenAI | Pergunta, data, até 100 tarefas com datas e progresso, até 100 identificações e nomes de materiais, totais financeiros e previsão de 30 dias. |
 | Analisar relato de campo | Texto, data, anexo selecionado e o mesmo recorte de tarefas e materiais, sem o resumo financeiro. |
-| Transcrever áudio (apenas API anterior) | Gravação escolhida. Na análise de campo, a transcrição também segue para interpretação. |
+| Transcrever localmente | Nenhum dado enviado à OpenAI durante a transcrição. |
+| Transcrever áudio na nuvem (apenas API anterior) | Gravação escolhida. Na análise de campo, a transcrição também segue para interpretação. |
 
 O servidor aceita anexos de até 12 MB. O processamento de texto, imagens e PDF usa a Responses API com `store: false`, sem ferramentas e com validação local da resposta. O plano ChatGPT usa respostas em fluxo e exige confirmação de conclusão. Respostas incompletas ou fora do formato previsto são descartadas. Revise o conteúdo mesmo se o formato for válido. A opção local continua disponível em caso de falha externa.
 

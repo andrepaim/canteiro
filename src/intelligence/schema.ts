@@ -61,7 +61,18 @@ export const suggestionSchema = z.discriminatedUnion("kind", [
     targetId: label.optional(),
   }),
 ]);
+export const sourceSchema = z.strictObject({
+  thread: label,
+  at: z.iso.datetime(),
+  reply: label.optional(),
+  owner: z.boolean(),
+  media: z.enum(["audio", "image", "document", "video", "other"]).optional(),
+  transcript: z.boolean().optional(),
+  missing: z.boolean().optional(),
+});
 export const candidateSchema = z.strictObject({
+  source: sourceSchema.optional(),
+  supporting: z.array(label).max(100).optional(),
   origin: z.enum(["WhatsApp", "Saldo", "Campo", "Exemplo", "OpenAI"]),
   ref: label,
   day: isoDate,
@@ -75,3 +86,16 @@ export type Candidate = z.infer<typeof candidateSchema>;
 export const batchSchema = z.strictObject({ items: z.array(candidateSchema).min(1).max(100) });
 export const reviewSchema = z.strictObject({ id: label, suggestion: suggestionSchema });
 export const decisionSchema = z.strictObject({ id: label });
+
+const messageSchema = candidateSchema
+  .omit({ suggestion: true, supporting: true, fileId: true })
+  .extend({ origin: z.literal("WhatsApp") });
+export type MessageEvidence = z.infer<typeof messageSchema>;
+export function evidence(item: Candidate): MessageEvidence {
+  return messageSchema.strip().parse(item);
+}
+export const triageImport = z.strictObject({
+  messages: z.array(messageSchema).min(1).max(100),
+  items: z.array(candidateSchema).max(100),
+  replace: z.array(label).max(100),
+});

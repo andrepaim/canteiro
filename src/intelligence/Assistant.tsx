@@ -168,14 +168,22 @@ function Plan(props: Props) {
     fail("");
     try {
       if (transcribe) {
-        const data = await api<{ transcript: string }>("model", {
-          mode: "transcribe",
-          text: "Transcrever",
-          projectId: p.id,
-          consent: true,
-          fileId,
-        });
-        set((v) => `${v} ${data.transcript}`.trim().slice(0, 4000));
+        const data = await api<{ transcript: string }>(
+          options.voice ? "transcribe" : "model",
+          options.voice
+            ? { projectId: p.id, fileId }
+            : {
+                mode: "transcribe",
+                text: "Transcrever",
+                projectId: p.id,
+                consent: true,
+                fileId,
+              },
+        );
+        const combined = `${description} ${data.transcript}`.trim();
+        if (combined.length > 4000) throw Error("A descrição e a transcrição excedem 4.000 caracteres.");
+        enable(false);
+        set(combined);
         select("");
       } else
         show(
@@ -220,39 +228,37 @@ function Plan(props: Props) {
             Usar exemplo
           </button>
         </div>
-        {options.model && (
-          <>
-            {!options.usingPlan && (
-              <details>
-                <summary>Transcrever áudio da obra</summary>
-                {audio.length ? (
-                  <div className="stack">
-                    <Field label="Gravação">
-                      <select value={fileId} onChange={(e) => select(e.target.value)}>
-                        <option value="">Escolha um áudio</option>
-                        {audio.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <button className="btn" type="button" disabled={busy || !fileId} onClick={() => generate(true)}>
-                      Enviar áudio à OpenAI e transcrever
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" className="btn" onClick={() => go("documents")}>
-                    Adicionar áudio em Arquivos
-                  </button>
-                )}
-              </details>
+        {(options.voice || (options.model && !options.usingPlan)) && (
+          <details>
+            <summary>Transcrever áudio da obra</summary>
+            {audio.length ? (
+              <div className="stack">
+                <Field label="Gravação">
+                  <select value={fileId} onChange={(e) => select(e.target.value)}>
+                    <option value="">Escolha um áudio</option>
+                    {audio.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button className="btn" type="button" disabled={busy || !fileId} onClick={() => generate(true)}>
+                  {options.voice ? "Transcrever neste computador" : "Enviar áudio à OpenAI e transcrever"}
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn" onClick={() => go("documents")}>
+                Adicionar áudio em Arquivos
+              </button>
             )}
-            <label className="ai-check">
-              <input type="checkbox" checked={remote} disabled={busy} onChange={(e) => enable(e.target.checked)} />
-              Enviar a descrição à OpenAI para gerar o plano.
-            </label>
-          </>
+          </details>
+        )}
+        {options.model && (
+          <label className="ai-check">
+            <input type="checkbox" checked={remote} disabled={busy} onChange={(e) => enable(e.target.checked)} />
+            Enviar a descrição à OpenAI para gerar o plano.
+          </label>
         )}
         {error && <p role="alert">{error}</p>}
         <div className="row">

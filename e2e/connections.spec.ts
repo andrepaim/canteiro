@@ -19,12 +19,20 @@ if(process.argv[1].endsWith("wacli")){
  else if(args.includes("auth")){
  console.error(JSON.stringify({event:"qr_code",data:{code:"synthetic-device-code"}}))
  setTimeout(()=>{fs.writeFileSync(auth,"fixture");reply({authenticated:true})},2100)
- }else if(args.includes("sync")){fs.writeFileSync(__dirname+"/synced","fixture");reply({synced:true,messages_stored:1})}
+ }else if(args.includes("sync")){fs.writeFileSync(__dirname+"/synced","fixture");reply({synced:true,messages_stored:2})}
  else if(args.includes("doctor")&&!fs.existsSync(__dirname+"/synced"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store_error:"missing archive"})
- else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:1,chats:1,last_sync_at:date}})
+ else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:2,chats:1,last_sync_at:date}})
  else if(args.includes("chats"))reply([{jid:group,kind:"group",name:"Equipe apartamento",last_message_ts:date}])
  else if(args.includes("contacts"))reply([{jid:contact,name:"Sol Cliente"}])
- else if(args.includes("messages")&&args.includes(group))reply({messages:[{ChatJID:group,MsgID:"abc",SenderJID:contact,SenderName:"Apelido",Timestamp:date,FromMe:false,Text:"Paguei R$ 150,00 da entrada.",IsForwarded:false,ReactionToID:"",MediaType:"",MediaCaption:"",Filename:"",MimeType:"",LocalPath:"",Edited:false,Revoked:false,DeletedForMe:false}],page:{has_more:false,next_cursor:null},source:{last_sync_at:date}})
+ else if(args.includes("media")&&args.includes("download")&&args.includes("--read-only")&&args.includes("voice")){
+  const path=args[args.indexOf("--output")+1]
+  fs.writeFileSync(path,"OggS")
+  reply({chat:group,id:"voice",recorded:false,read_only:true,path,bytes:4,mime_type:"audio/ogg"})
+ }
+ else if(args.includes("messages")&&args.includes(group)){
+ const base={ChatJID:group,MsgID:"abc",SenderJID:contact,SenderName:"Apelido",Timestamp:date,FromMe:false,Text:"Paguei R$ 150,00 da entrada.",IsForwarded:false,ReactionToID:"",MediaType:"",MediaCaption:"",Filename:"",MimeType:"",LocalPath:"",Edited:false,Revoked:false,DeletedForMe:false}
+ reply({messages:[base,{...base,MsgID:"voice",Text:"[Audio]",MediaType:"audio",MimeType:"audio/ogg"}],page:{has_more:false,next_cursor:null},source:{last_sync_at:date}})
+ }
  else process.exit(2)
 }else{
  if(!args.includes("--read-only"))process.exit(2)
@@ -52,8 +60,12 @@ globalThis.fetch=async (url,params)=>{
  if(!url.endsWith("/responses"))throw Error("Unexpected HTTP request")
  const payload=JSON.parse(params.body)
  const items=JSON.parse(payload.input[0].content[0].text).rows
- if(items.length!==2||params.body.includes("bank-abc"))throw Error("Invalid analysis context")
- const rows=items.map(({row},i)=>({row,related:items[1-i].row,proposal:{kind:"keep"},uncertain:true,rationale:"Conferir valor do sinal."}))
+ const voice=items.find(i=>i.transcript),bank=items.find(i=>i.source==="movimento")
+ if(items.length!==3||!voice?.text.includes("vazamento")||params.body.includes("bank-abc"))throw Error("Invalid analysis context")
+ const rows=[
+ {row:bank.row,supporting:[],related:items.find(i=>i.source==="mensagem"&&!i.transcript).row,proposal:{kind:"keep"},uncertain:true,rationale:"Conferir valor do sinal."},
+ {row:voice.row,supporting:[],related:null,proposal:{kind:"issue",title:"Inspecionar o teto",detail:"Verificar vazamento."},uncertain:false,rationale:"Relato por voz."}
+ ]
  if(payload.store!==false||!payload.stream||payload.model!=="two"||"max_output_tokens" in payload)throw Error("Wrong plan request")
  const response={status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({rows})}]}]}
  return new Response("data: "+JSON.stringify({type:"response.completed",response})+"\\n\\n",{headers:{"Content-Type":"text/event-stream"}})
@@ -66,8 +78,23 @@ test("links the device, resolves the actual group sender, selects an account and
   const password = randomUUID();
   await Promise.all(["wacli", "saldo"].map((name) => writeFile(join(dir, name), cli, { mode: 0o700 })));
   await writeFile(join(dir, "provider.mjs"), provider);
+  const interpreter = join(dir, "transcriber");
+  await writeFile(
+    interpreter,
+    `#!${process.execPath}
+if(process.argv[2]!=="-I"||require("node:fs").readFileSync(process.argv[4],"utf8")!=="OggS")process.exit(1)
+console.log(JSON.stringify(["Tem vazamento no teto."]))`,
+    { mode: 0o700 },
+  );
   const proc = spawn(process.execPath, ["--import", join(dir, "provider.mjs"), "src/server/start.ts"], {
-    env: { CANTEIRO_DATA: dir, CANTEIRO_PASSWORD: password, PORT: "0", PATH: dir, HOME: dir },
+    env: {
+      CANTEIRO_VOICE_PYTHON: interpreter,
+      CANTEIRO_DATA: dir,
+      CANTEIRO_PASSWORD: password,
+      PORT: "0",
+      PATH: dir,
+      HOME: dir,
+    },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const exited = once(proc, "exit");
@@ -167,25 +194,29 @@ test("links the device, resolves the actual group sender, selects an account and
     }
     await page.locator(".sidebar").getByText("Caixa de entrada").click();
     await btn("Conferir período").click();
+    await page.getByLabel(/Transcrever áudios neste computador/).check();
     await btn("Ver prévia").click();
     await expect(dialog).toContainText("Sol Teste");
     await expect(dialog).toContainText("Apelido");
     await expect(dialog).toContainText("Entrada de R$");
     await page.setViewportSize({ width: 375, height: 820 });
-    await dialog.getByText("Analisar seleção com OpenAI").click();
+    await dialog.getByText("Conferir mensagens e movimentos").click();
+    await expect(dialog.getByText("Tem vazamento no teto.")).toBeVisible();
     await expect(btn("Analisar com OpenAI")).toBeDisabled();
     await page.getByLabel(/Autorizo o envio dessa seleção/).check();
     await btn("Analisar com OpenAI").click();
     await expect(dialog.getByText(/Conferir valor do sinal/).first()).toBeVisible();
-    await dialog.locator(".ai-choices input").first().check();
-    await btn("Usar na prévia (1)").click();
-    await btn("Importar seleção (2)").click();
+    await btn("Salvar e revisar (2)").click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("main article")).toHaveCount(2);
+    await page.getByText("Conversas do WhatsApp (2)").click();
+    await expect(page.getByText("Paguei R$ 150,00 da entrada.", { exact: true })).toBeVisible();
     await page.reload();
     await btn("Conferir período").click();
     await btn("Ver prévia").click();
-    await expect(btn("Importar seleção (0)")).toBeDisabled();
+    await expect(dialog.getByText(/anexos sem texto ou transcrição/)).toBeVisible();
+    await btn("Revisar sem IA").click();
+    await expect(btn("Salvar e revisar (0)")).toBeVisible();
     await btn("Fechar").click();
     await page.setViewportSize({ width: 1300, height: 900 });
     await btn("Integrações").click();

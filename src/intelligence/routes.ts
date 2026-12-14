@@ -13,6 +13,7 @@ import { analyze } from "./analyze.ts";
 import { chats, directory, periodSchema, read } from "./live.ts";
 import { askModel, requestSchema } from "./openai.ts";
 import { candidateSchema } from "./schema.ts";
+import { localAudio, voiceInstalled } from "./voice.ts";
 
 type Dependencies = {
   get: () => Workspace;
@@ -53,6 +54,7 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
   const setup = () => ({
     ...options(),
     demo,
+    voice: !demo && voiceInstalled(),
     configured: legacy(),
     chatgpt: demo ? undefined : plan.view(),
     usingPlan: !demo && plan.canUse(),
@@ -153,10 +155,23 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
   app.post("/api/ai/analyze", async (req) =>
     checked(async () => {
       const config = ai();
-      const { projectId, items } = z
-        .strictObject({ projectId: label, consent: z.literal(true), items: z.array(candidateSchema).min(1).max(20) })
+      const { projectId, items, mode } = z
+        .strictObject({
+          projectId: label,
+          consent: z.literal(true),
+          mode: z.enum(["selection", "triage"]).optional(),
+          items: z.array(candidateSchema).min(1).max(100),
+        })
         .parse(req.body);
-      return analyze(project(projectId), deps.today(), items, config);
+      return analyze(project(projectId), deps.today(), items, config, mode);
+    }),
+  );
+  app.post("/api/ai/transcribe", async (req) =>
+    checked(async () => {
+      if (demo) throw new Refusal(disabled);
+      const { projectId, fileId } = z.strictObject({ projectId: label, fileId: label }).parse(req.body);
+      if (!project(projectId).files.some((f) => f.id === fileId)) throw Error("Arquivo indisponível nesta obra.");
+      return localAudio(deps.readFile(projectId, fileId));
     }),
   );
   app.post("/api/ai/model", async (req) =>

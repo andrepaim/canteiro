@@ -9,6 +9,7 @@ import { Currency, NumberInput, type Props, Text } from "./fields.tsx";
 import { Import } from "./Import.tsx";
 import { describeSuggestion, labels } from "./intake.ts";
 import { type Entry, pending } from "./model.ts";
+import { Message } from "./Triage.tsx";
 
 function Evidence({ entry: e, p }: { entry: Entry; p: Project }) {
   const file = p.files.find((f) => f.id === e.fileId);
@@ -20,7 +21,18 @@ function Evidence({ entry: e, p }: { entry: Entry; p: Project }) {
           {e.author} · {day(e.day)}
         </small>
       </div>
+      {e.source?.transcript && <Badge tone="info">Transcrição automática</Badge>}
       <p>{e.text}</p>
+      {!!e.supporting?.length && (
+        <details>
+          <summary>Mensagens relacionadas ({e.supporting.length})</summary>
+          {p.inbox.messages
+            ?.filter((m) => e.supporting?.includes(m.ref))
+            .map((m) => (
+              <Message key={m.ref} message={m} />
+            ))}
+        </details>
+      )}
       {e.context && <small>{e.context}</small>}
       {file && (
         <a href={`/api/files/${p.id}/${file.id}`} target="_blank" rel="noreferrer">
@@ -247,6 +259,16 @@ export function InboxView(props: Props) {
           </button>
         </section>
       )}
+      {!!p.inbox.messages?.length && (
+        <details className="card">
+          <summary>Conversas do WhatsApp ({p.inbox.messages.length})</summary>
+          <div className="ai-preview stack">
+            {p.inbox.messages.map((m) => (
+              <Message key={m.ref} message={m} />
+            ))}
+          </div>
+        </details>
+      )}
       <div className="tabs">
         <button type="button" className={history ? "" : "active"} onClick={() => set(false)}>
           Pendentes ({pending(p)})
@@ -290,6 +312,8 @@ export function InboxView(props: Props) {
                       {e.decided && new Date(e.decided).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                     </small>
                   </details>
+                ) : e.suggestion.kind === "issue" ? (
+                  e.suggestion.title !== e.suggestion.detail && <p className="muted">{e.suggestion.detail}</p>
                 ) : (
                   <p className="muted">{e.text.slice(0, 160)}</p>
                 )}

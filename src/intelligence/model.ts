@@ -11,7 +11,9 @@ import {
   type Candidate,
   candidateSchema,
   decisionSchema,
+  type MessageEvidence,
   reviewSchema,
+  triageImport,
 } from "./schema.ts";
 
 export type Entry = Candidate & {
@@ -23,6 +25,7 @@ export type Entry = Candidate & {
 };
 export interface Inbox {
   entries: Entry[];
+  messages?: MessageEvidence[];
   briefs: (z.infer<typeof briefingSchema> & { created: string })[];
 }
 export function empty(): Inbox {
@@ -36,8 +39,72 @@ export function duplicate(p: Project, item: Candidate) {
   return p.inbox.entries.some((entry) => entry.origin === item.origin && entry.ref === item.ref);
 }
 
+export function replaceable(p: Project, messages: MessageEvidence[]) {
+  const available = new Set(messages.filter((m) => !m.source?.missing).map((m) => m.ref));
+  return p.inbox.entries.filter(
+    (e) =>
+      e.origin === "WhatsApp" &&
+      e.status === "Pendente" &&
+      [e.ref, ...(e.supporting ?? [])].every((ref) => available.has(ref)),
+  );
+}
+
+export function overlaps(entry: Candidate, others: Entry[]) {
+  const ids = new Set([entry.ref, ...(entry.supporting ?? [])]);
+  return others.some(
+    (other) => other.origin === entry.origin && [other.ref, ...(other.supporting ?? [])].some((ref) => ids.has(ref)),
+  );
+}
+
+function importReview(ctx: Context, data: unknown) {
+  const { messages, items, replace } = triageImport.parse(data);
+  const inbox = ctx.project.inbox;
+  const allowed = replaceable(ctx.project, messages);
+  const input = new Map(messages.map((m) => [m.ref, m]));
+  if (
+    input.size !== messages.length ||
+    messages.some((m) => m.day > ctx.today) ||
+    replace.some((id) => !allowed.some((e) => e.id === id))
+  )
+    throw Error("Confira as mensagens e as sugestões pendentes que deseja substituir.");
+  const kept = inbox.entries.filter((e) => !replace.includes(e.id));
+  const used = new Set<string>();
+  for (const item of items) {
+    if (item.origin === "Saldo") continue;
+    const m = input.get(item.ref);
+    if (
+      item.origin !== "WhatsApp" ||
+      !m ||
+      item.fileId ||
+      m.source?.missing ||
+      m.text !== item.text ||
+      m.day !== item.day ||
+      m.author !== item.author ||
+      JSON.stringify(m.source) !== JSON.stringify(item.source) ||
+      used.has(item.ref) ||
+      overlaps(item, kept) ||
+      item.supporting?.some((ref) => {
+        const other = input.get(ref);
+        return !other || other === m || other.source?.missing || other.source?.thread !== m.source?.thread;
+      })
+    )
+      throw Error("Confira a evidência da sugestão ou a decisão anterior.");
+    used.add(item.ref);
+  }
+  const saved = new Map(inbox.messages?.map((m) => [m.ref, m]));
+  // Re-reading an edited message must not rewrite the evidence of an existing decision.
+  const retained = new Set(
+    kept.filter((e) => e.origin === "WhatsApp").flatMap((e) => [e.ref, ...(e.supporting ?? [])]),
+  );
+  for (const m of messages) if (!saved.has(m.ref) || (!m.source?.missing && !retained.has(m.ref))) saved.set(m.ref, m);
+  inbox.messages = [...saved.values()].sort((a, b) => (a.source?.at ?? a.day).localeCompare(b.source?.at ?? b.day));
+  inbox.entries = kept;
+  for (const item of items) enqueue(ctx, item);
+}
+
 function enqueue(ctx: Context, item: Candidate) {
   const s = item.suggestion;
+  if (item.source?.missing) throw Error("Anexo sem conteúdo para revisão.");
   if (item.day > ctx.today) throw Error("A data da evidência não pode estar no futuro.");
   if (item.fileId && !ctx.project.files.some((file) => file.id === item.fileId))
     throw Error("Arquivo de outra obra ou indisponível.");
@@ -105,6 +172,9 @@ function accept(ctx: Context, s: Suggestion, entry: Entry) {
 
 function applyCommand(ctx: Context, type: string, data: unknown) {
   switch (type) {
+    case "ai.triage":
+      importReview(ctx, data);
+      break;
     case "ai.import": {
       for (const item of batchSchema.parse(data).items) enqueue(ctx, item);
       break;

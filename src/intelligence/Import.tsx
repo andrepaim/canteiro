@@ -10,6 +10,7 @@ import { api, explain, type Props, Text } from "./fields.tsx";
 import { describeSuggestion, examples, fromMessage, labels, manualStatement, probableProject } from "./intake.ts";
 import { duplicate } from "./model.ts";
 import type { Candidate } from "./schema.ts";
+import { Triage } from "./Triage.tsx";
 
 type Item = { id: string; candidate: Candidate; notice: string; selected: boolean; duplicate: boolean };
 function AccountSelect({ account, choose }: { account: string; choose: (id: string) => void }) {
@@ -81,6 +82,7 @@ export function Import({
             ? "Exemplos"
             : "Conversa",
   );
+  const [audio, transcribe] = useState(false);
   const [text, set] = useState("");
   const [author, rename] = useState("");
   const [date, changeDay] = useState(today);
@@ -106,6 +108,8 @@ export function Import({
     if (source === "Exemplos") return examples(p, today);
     if (source === "Extrato") return manualStatement(p, text, today);
     if (live) {
+      if (!options.demo && options.voice === undefined && (source === "WhatsApp" || (sources && selectedLinks.length)))
+        throw Error("Reinicie o servidor do Canteiro para usar a nova importação de conversas.");
       if (from > to) throw Error("Confira o período selecionado.");
       if (sources && options.demo) {
         if (to < today) return [];
@@ -129,7 +133,7 @@ export function Import({
           source: kind,
           from,
           to,
-          ...(kind === "WhatsApp" ? { chat: id } : { account: id === "*" ? undefined : id }),
+          ...(kind === "WhatsApp" ? { chat: id, audio } : { account: id === "*" ? undefined : id }),
         });
         result.push(...r.items);
         if (result.length > 100) throw Error("Mais de 100 registros. Reduza o período ou selecione menos fontes.");
@@ -159,7 +163,10 @@ export function Import({
         text: text.trim() || "Interpretar o anexo",
         mode: "field",
         day: date,
-        fileId: fileId || undefined,
+        fileId:
+          options.voice && p.files.some((f) => f.id === fileId && f.mime.startsWith("audio/"))
+            ? undefined
+            : fileId || undefined,
         consent: true,
       });
       return [
@@ -249,70 +256,87 @@ export function Import({
       {rows ? (
         <div className="stack">
           <p>
-            Destino • <strong>{p.name}</strong>. Cada registro entrará na fila para revisão.
+            Destino • <strong>{p.name}</strong>. Confira a seleção antes de salvar.
           </p>
           {note && <small>{note}</small>}
-          <div className="actions">
-            <button
-              type="button"
-              className="btn small"
-              onClick={() => preview(rows.map((r) => ({ ...r, selected: !r.duplicate })))}
-            >
-              Selecionar disponíveis
-            </button>
-            <button
-              type="button"
-              className="btn small ghost"
-              onClick={() => preview(rows.map((r) => ({ ...r, selected: false })))}
-            >
-              Limpar seleção
-            </button>
-          </div>
-          <div className="ai-preview">
-            {rows.map(({ id, candidate: c, notice, duplicate, selected }, i) => (
-              <label key={id} className="ai-check">
-                <input
-                  type="checkbox"
-                  checked={selected}
-                  disabled={duplicate || busy}
-                  onChange={() => preview(rows.map((row, j) => (i === j ? { ...row, selected: !row.selected } : row)))}
-                />
-                <span>
-                  <strong>
-                    {labels[c.suggestion.kind]} · {describeSuggestion(p, c.suggestion)}
-                  </strong>
-                  <small>
-                    {c.author} · {day(c.day)} · {c.text}
-                  </small>
-                  {c.context && <small>{c.context}</small>}
-                  <Badge tone={duplicate ? "neutral" : selected ? "info" : "warn"}>{notice}</Badge>
-                </span>
-              </label>
-            ))}
-          </div>
-          {options.model && (
-            <Analysis
+          {rows.some((r) => r.candidate.origin === "WhatsApp") ? (
+            <Triage
+              rows={rows}
               project={p}
-              items={rows.filter((r) => r.selected).map((r) => r.candidate)}
-              onResult={(items) =>
-                preview(
-                  rows.map((r) => ({
-                    ...r,
-                    candidate: r.selected ? (items.find((c) => c.ref === r.candidate.ref) ?? r.candidate) : r.candidate,
-                  })),
-                )
-              }
+              options={options}
+              send={send}
+              back={() => preview(undefined)}
+              done={onDone}
             />
+          ) : (
+            <>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => preview(rows.map((r) => ({ ...r, selected: !r.duplicate })))}
+                >
+                  Selecionar disponíveis
+                </button>
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  onClick={() => preview(rows.map((r) => ({ ...r, selected: false })))}
+                >
+                  Limpar seleção
+                </button>
+              </div>
+              <div className="ai-preview">
+                {rows.map(({ id, candidate: c, notice, duplicate, selected }, i) => (
+                  <label key={id} className="ai-check">
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      disabled={duplicate || busy}
+                      onChange={() =>
+                        preview(rows.map((row, j) => (i === j ? { ...row, selected: !row.selected } : row)))
+                      }
+                    />
+                    <span>
+                      <strong>
+                        {labels[c.suggestion.kind]} · {describeSuggestion(p, c.suggestion)}
+                      </strong>
+                      <small>
+                        {c.author} · {day(c.day)} · {c.text}
+                      </small>
+                      {c.context && <small>{c.context}</small>}
+                      <Badge tone={duplicate ? "neutral" : selected ? "info" : "warn"}>{notice}</Badge>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {options.model && (
+                <Analysis
+                  project={p}
+                  items={rows.filter((r) => r.selected).map((r) => r.candidate)}
+                  onResult={(items) =>
+                    preview(
+                      rows.map((r) => ({
+                        ...r,
+                        candidate: r.selected
+                          ? (items.find((c) => c.ref === r.candidate.ref) ?? r.candidate)
+                          : r.candidate,
+                      })),
+                    )
+                  }
+                />
+              )}
+              <div className="row">
+                <button type="button" className="btn ghost" disabled={busy} onClick={() => preview(undefined)}>
+                  <ArrowLeft />
+                  Voltar
+                </button>
+                <button type="button" className="btn primary" disabled={!count || busy} onClick={submit}>
+                  Importar seleção ({count})
+                </button>
+              </div>
+            </>
           )}
-          <div className="row">
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => preview(undefined)}>
-              <ArrowLeft />
-              Voltar
-            </button>
-            <button type="button" className="btn primary" disabled={!count || busy} onClick={submit}>
-              Importar seleção ({count})
-            </button>
-          </div>
         </div>
       ) : (
         <form
@@ -375,7 +399,11 @@ export function Import({
               </div>
               <Field label={source === "Campo" ? "Relato" : "Mensagens, uma por linha"}>
                 <textarea
-                  required={!remote || !fileId}
+                  required={
+                    !remote ||
+                    !fileId ||
+                    (options.voice && p.files.some((f) => f.id === fileId && f.mime.startsWith("audio/")))
+                  }
                   maxLength={source === "Campo" ? 4000 : 50000}
                   rows={5}
                   placeholder="Precisamos comprar 12 sacos de argamassa a R$ 32,90."
@@ -412,9 +440,44 @@ export function Import({
                       </button>
                     </div>
                   )}
-                  {options.model &&
-                  options.usingPlan &&
-                  p.files.some((f) => f.id === fileId && f.mime.startsWith("audio/")) ? (
+                  {options.voice && p.files.some((f) => f.id === fileId && f.mime.startsWith("audio/")) ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={busy}
+                        onClick={async () => {
+                          wait(true);
+                          fail("");
+                          allow(false);
+                          try {
+                            const { transcript } = await api<{ transcript: string }>("transcribe", {
+                              projectId: p.id,
+                              fileId,
+                            });
+                            if ((text + " " + transcript).trim().length > 4000)
+                              throw Error("O relato e a transcrição excedem 4.000 caracteres.");
+                            set((text + " " + transcript).trim());
+                          } catch (e) {
+                            fail(explain(e));
+                          } finally {
+                            wait(false);
+                          }
+                        }}
+                      >
+                        Transcrever neste computador
+                      </button>
+                      {options.model && (
+                        <label className="ai-check">
+                          <input type="checkbox" checked={remote} onChange={(e) => allow(e.target.checked)} />
+                          Autorizo enviar somente o relato e o contexto de tarefas e materiais à OpenAI. A gravação
+                          permanece local.
+                        </label>
+                      )}
+                    </>
+                  ) : options.model &&
+                    options.usingPlan &&
+                    p.files.some((f) => f.id === fileId && f.mime.startsWith("audio/")) ? (
                     <small>
                       O plano ChatGPT não transcreve áudio. Digite o relato para manter a gravação como evidência local.
                     </small>
@@ -500,12 +563,37 @@ export function Import({
               ) : (
                 <AccountSelect account={account} choose={filter} />
               )}
+              {!options.demo &&
+                (source === "WhatsApp" || (sources && selectedLinks.length > 0)) &&
+                (options.voice ? (
+                  <label className="ai-check">
+                    <input
+                      type="checkbox"
+                      checked={audio}
+                      disabled={busy}
+                      onChange={(e) => transcribe(e.target.checked)}
+                    />
+                    <span>
+                      Transcrever áudios neste computador
+                      <small>
+                        {" "}
+                        · Baixa temporariamente até 30 áudios por conversa. O Whisper processa em português. Pode levar
+                        alguns minutos.
+                      </small>
+                    </span>
+                  </label>
+                ) : (
+                  <small>
+                    Para transcrever áudios localmente, execute <code>npm run setup:voice</code> no servidor e
+                    recarregue.
+                  </small>
+                ))}
               <small>
                 Somente leitura do arquivo local. Até 31 dias e 100 registros.{" "}
                 {sources
                   ? "Mensagens, legendas e movimentos efetivados em reais."
                   : source === "WhatsApp"
-                    ? "Apenas texto e legendas."
+                    ? "Mensagens e legendas."
                     : "Somente movimentos efetivados em reais."}
               </small>
             </>

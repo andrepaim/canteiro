@@ -11,7 +11,7 @@ export class Refusal extends Error {
 type Action = { key: string; type: string; id: string; revision: number; actor: "owner" | "client"; now: string };
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
-export function archive(file: string, create: () => Workspace) {
+export function archive(file: string, create: () => Workspace, options: { preserveSessions?: boolean } = {}) {
   const db = new Database(file, { timeout: 4000 });
   db.pragma("journal_mode=WAL");
   db.pragma("synchronous=FULL");
@@ -21,8 +21,8 @@ export function archive(file: string, create: () => Workspace) {
  CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, project TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, bytes BLOB NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS links (hash TEXT PRIMARY KEY, project TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL) STRICT;
- DELETE FROM sessions;
  `);
+  if (!options.preserveSessions) db.exec("DELETE FROM sessions");
   const read = () =>
     JSON.parse(db.prepare("SELECT content FROM workspace WHERE id=1").pluck().get() as string) as Workspace;
   if (!db.prepare("SELECT 1 FROM workspace").get())

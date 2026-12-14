@@ -47,7 +47,9 @@ A message says the electrical work is 80% complete. Another requests a shelf. **
 
 ![Two example WhatsApp messages awaiting review in the contractor inbox.](screenshots/inbox.png)
 
-When a client writes “Paguei o sinal”, open **Caixa de entrada → Conferir período** to compare the message with posted transactions. Use the local suggestions or authorize OpenAI to compare up to 20 selected records. Check the original amount, date and payer before confirming a match. Canteiro never sends messages or initiates transfers. [Review the data flow and setup](docs/intelligence.md).
+When a client writes “Paguei o sinal”, open **Caixa de entrada → Conferir período** to compare the message with posted transactions. With your permission, OpenAI reads the conversation in order, groups related messages and compares them with the selected transactions. Greetings and small talk can stay in the conversation without creating inbox entries. Check the original amount, date and payer before confirming a match. Canteiro never sends messages or initiates transfers. [Review the data flow and setup](docs/intelligence.md).
+
+**WhatsApp voice notes** can be transcribed in Portuguese on the server. With `uv` installed, run `npm run setup:voice` once, then select **Transcrever áudios neste computador** when importing. Check the transcripts before authorizing analysis. Only the text goes to the model. [Voice setup and limits](docs/intelligence.md#transcrição-local).
 
 ### Take the diary to the site and share the result
 
