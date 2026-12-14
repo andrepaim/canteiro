@@ -1,7 +1,7 @@
 import { brl, day, distance, shift } from "../domain/common.ts";
 import type { Alert, Project, Workspace } from "../domain/types.ts";
 import { accounts, summary } from "./accounting.ts";
-import { baseline, multiply, total } from "./contracts.ts";
+import { baseline, type Change, multiply, scope, total } from "./contracts.ts";
 
 export function friday(today: string) {
   return shift(today, (5 - new Date(today).getUTCDay() + 7) % 7);
@@ -102,7 +102,8 @@ export function historical(ws: Workspace) {
       planned: distance(original.start, original.end) + 1,
     };
   });
-  const types = new Map<string, { name: string; unit: string; values: number[] }>();
+  type PricePoint = { id: string; name: string; day: string; price: number };
+  const types = new Map<string, { name: string; unit: string; points: PricePoint[] }>();
   for (const p of finished) {
     const groups = new Map<string, { name: string; unit: string; amount: number; quantity: number }>();
     function add(name: string, unit: string, quantity: number, amount: number) {
@@ -125,18 +126,70 @@ export function historical(ws: Workspace) {
       for (const v of w.logs) add(w.role, w.unit, v.quantity, v.value);
     }
     for (const [key, group] of groups) {
-      const item = types.get(key) ?? { name: group.name, unit: group.unit, values: [] };
-      item.values.push(multiply(group.amount, 1000, group.quantity));
+      const item = types.get(key) ?? { name: group.name, unit: group.unit, points: [] };
+      item.points.push({
+        id: p.id,
+        name: p.name,
+        day: p.site.handoverDay || p.end,
+        price: multiply(group.amount, 1000, group.quantity),
+      });
       types.set(key, item);
     }
   }
-  const prices = [...types.values()].map((t) => ({
-    name: t.name,
-    unit: t.unit,
-    sample: t.values.length,
-    average: Math.round(total(t.values) / t.values.length),
-    min: Math.min(...t.values),
-    max: Math.max(...t.values),
-  }));
+  const prices = [...types.values()].map(({ name, unit, points }) => {
+    const values = points.map((point) => point.price).sort((a, b) => a - b);
+    const sample = values.length;
+    const median = Math.round((values[Math.floor((sample - 1) / 2)] + values[Math.floor(sample / 2)]) / 2);
+    return {
+      name,
+      unit,
+      points: points.sort((a, b) => b.day.localeCompare(a.day)),
+      sample,
+      median,
+      average: Math.round(total(values) / sample),
+      min: values[0],
+      max: values[sample - 1],
+    };
+  });
   return { projects, prices };
+}
+
+// Compare one specific proposed version to the currently approved scope.
+export function changeImpact(p: Project, change: Change) {
+  const base = baseline(p);
+  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+  const terms = new Set(
+    fold(change.title)
+      .split(/[^a-z0-9]+/)
+      .filter(
+        (s) =>
+          s.length >= 4 &&
+          !["para", "troca", "incluir", "alteracao", "adicional", "obra", "mais", "novo", "nova", "servico"].includes(
+            s,
+          ),
+      ),
+  );
+  const lines = (base?.lines ?? []).filter((l) =>
+    fold(l.name)
+      .split(/[^a-z0-9]+/)
+      .some((s) => terms.has(s)),
+  );
+  const previous = p.finance.changes.findLast((c) => c.id === change.id && c.version < change.version);
+  const questions: string[] = [];
+  if (lines.length) questions.push("Que parte já está incluída na proposta aprovada?");
+  if (!change.evidence && !change.fileId) questions.push("Qual mensagem, desenho ou orçamento documenta o pedido?");
+  if (!change.price) questions.push("O serviço será realizado sem cobrança adicional?");
+  if (!change.cost) questions.push("Há materiais, frete ou horas de trabalho a orçar?");
+  if (change.cost > change.price) questions.push("Quem absorve o custo acima do adicional proposto?");
+  if (!change.days) questions.push("A equipe consegue manter a data atual?");
+  const proposed = change.status === "Aguardando" || change.status === "Rascunho";
+  const current = scope(p);
+  return {
+    lines,
+    questions,
+    previous,
+    currentPrice: current.price,
+    proposedPrice: proposed ? total([current.price, change.price]) : current.price,
+    proposedEnd: proposed ? shift(p.end, change.days) : p.end,
+  };
 }

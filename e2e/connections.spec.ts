@@ -21,7 +21,7 @@ if(process.argv[1].endsWith("wacli")){
  setTimeout(()=>{fs.writeFileSync(auth,"fixture");reply({authenticated:true})},2100)
  }else if(args.includes("sync")){fs.writeFileSync(__dirname+"/synced","fixture");reply({synced:true,messages_stored:2})}
  else if(args.includes("doctor")&&!fs.existsSync(__dirname+"/synced"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store_error:"missing archive"})
- else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:2,chats:1,last_sync_at:date}})
+ else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:fs.existsSync(__dirname+"/extra")?5:2,chats:1,last_sync_at:date}})
  else if(args.includes("chats"))reply([{jid:group,kind:"group",name:"Equipe apartamento",last_message_ts:date}])
  else if(args.includes("contacts"))reply([{jid:contact,name:"Sol Cliente"}])
  else if(args.includes("media")&&args.includes("download")&&args.includes("--read-only")&&args.includes("voice")){
@@ -29,9 +29,16 @@ if(process.argv[1].endsWith("wacli")){
   fs.writeFileSync(path,"OggS")
   reply({chat:group,id:"voice",recorded:false,read_only:true,path,bytes:4,mime_type:"audio/ogg"})
  }
+ else if(args.includes("download")&&args.includes("--read-only")&&args.includes(group)){
+  const path=args[args.indexOf("--output")+1],id=args[args.indexOf("--id")+1];
+  const doc="%PDF-1.4 mock "+(id==="revised"?"2":"1")
+  fs.writeFileSync(path,doc)
+  reply({chat:group,id,recorded:false,read_only:true,path,bytes:doc.length,mime_type:"application/pdf"})
+ }
  else if(args.includes("messages")&&args.includes(group)){
  const base={ChatJID:group,MsgID:"abc",SenderJID:contact,SenderName:"Apelido",Timestamp:date,FromMe:false,Text:"Paguei R$ 150,00 da entrada.",IsForwarded:false,ReactionToID:"",MediaType:"",MediaCaption:"",Filename:"",MimeType:"",LocalPath:"",Edited:false,Revoked:false,DeletedForMe:false}
- reply({messages:[base,{...base,MsgID:"voice",Text:"[Audio]",MediaType:"audio",MimeType:"audio/ogg"}],page:{has_more:false,next_cursor:null},source:{last_sync_at:date}})
+ const pdfs=fs.existsSync(__dirname+"/extra")?["quote","forward","revised"].map(MsgID=>({...base,MsgID,Text:"",Filename:"Cotacao.pdf",MediaType:"document",MimeType:"application/pdf"})):[]
+ reply({messages:[...pdfs,base,{...base,MsgID:"voice",Text:"[Audio]",MediaType:"audio",MimeType:"audio/ogg"}],page:{has_more:false,next_cursor:null},source:{last_sync_at:date}})
  }
  else process.exit(2)
 }else{
@@ -222,6 +229,35 @@ console.log(JSON.stringify(["Tem vazamento no teto."]))`,
     await btn("Integrações").click();
     await page.getByRole("button", { name: /OpenAI Planos/ }).click();
     await expect(page.getByLabel("Modelo do ChatGPT")).toHaveValue("two");
+    await writeFile(join(dir, "extra"), "fixture");
+    await page.getByText(/Automação desta obra/).click();
+    await page.getByLabel(/Equipe apartamento · WhatsApp/).check();
+    await btn("Salvar regras da obra").click();
+    await expect(page.getByText("Alterações salvas")).toBeVisible();
+    await page.locator(".sidebar").getByText("Arquivos", { exact: true }).click();
+    await btn("Buscar novidades").click();
+    await expect(page.getByText("Revisar fila (3)")).toBeVisible();
+    const quotes = page.locator(".file-preview").filter({ hasText: "Cotacao.pdf" });
+    await expect(quotes).toHaveCount(3);
+    for (let i = 0; i < 3; i++) {
+      await quotes.nth(i).getByRole("button", { name: "Abrir prévia" }).click();
+      await expect(quotes.nth(i).getByRole("link", { name: /Abrir original/ })).toBeVisible();
+    }
+    await expect(page.getByText(/Conteúdo repetido/)).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Ler com OpenAI" }).first()).toBeDisabled();
+    await page.setViewportSize({ width: 375, height: 840 });
+    await expect(page.getByText("Salvar seleção privada (3)")).toBeVisible();
+    await btn("Salvar seleção privada (3)").click();
+    await expect(page.getByText("Privado", { exact: true })).toHaveCount(2);
+    await expect(page.getByText(/v1 · 2 origem/)).toBeVisible();
+    await expect(page.getByText(/v2 · 1 origem/)).toBeVisible();
+    await page.reload();
+    await btn("Buscar novidades").click();
+    await expect(page.getByText(/3 registros na fila/)).toBeVisible();
+    await expect(page.getByText("Privado", { exact: true })).toHaveCount(2);
+    await page.setViewportSize({ width: 1300, height: 900 });
+    await btn("Integrações").click();
+    await page.getByRole("button", { name: /OpenAI Planos/ }).click();
     await btn("Sair do ChatGPT").click();
     await btn("Confirmar saída").click();
     await expect(btn("Entrar novamente")).toBeVisible();

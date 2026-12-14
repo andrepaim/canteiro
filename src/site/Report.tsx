@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { brl, day, shift } from "../domain/common.ts";
 import { type Portal, portal } from "../domain/portal.ts";
 import type { ModuleProps } from "../domain/types.ts";
+import { WeeklyDraft } from "../intelligence/Briefing.tsx";
 import { message, request, type State } from "../ui/api.ts";
 import { Badge, Field, Modal } from "../ui/common.tsx";
 import "./site.css";
@@ -367,6 +368,7 @@ export function Preview({ state, project: p, refresh }: ModuleProps & { state: S
           </p>
         )}
       </div>
+      <WeeklyDraft key={state.workspace.revision} report={portal(p, state.workspace.business)} today={state.today} />
       <Report r={portal(p, state.workspace.business)} today={state.today} owner={p.id} />
     </div>
   );

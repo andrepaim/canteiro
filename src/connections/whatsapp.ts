@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import QRCode from "qrcode";
 import { z } from "zod";
+import { runner } from "../../vendor/work-ledger/src/connectors/run.ts";
 import { Refusal } from "../server/storage.ts";
 
 const start = z.discriminatedUnion("mode", [
@@ -148,8 +149,9 @@ export function whatsappReadOnly() {
   return !/^(?:0|false|no|off)?$/i.test(process.env.WACLI_READONLY?.trim() ?? "");
 }
 
-export function registerWhatsApp(app: FastifyInstance, deps: Dependencies): void {
+export function registerWhatsApp(app: FastifyInstance, deps: Dependencies) {
   let job: Job | undefined;
+  let scheduled = false;
   const writable = () => deps.enabled() && !whatsappReadOnly();
   function session(req: FastifyRequest) {
     const token = deps.owner(req);
@@ -218,7 +220,7 @@ export function registerWhatsApp(app: FastifyInstance, deps: Dependencies): void
     const input = start.safeParse(req.body);
     if (!input.success) throw new Refusal("Selecione um método e confira o número com código do país e DDD.");
     check();
-    if (job && (job.child || job.ended === undefined))
+    if (scheduled || (job && (job.child || job.ended === undefined)))
       throw new Refusal("Há uma operação do WhatsApp em andamento.", 409);
     job = {
       owner,
@@ -244,4 +246,28 @@ export function registerWhatsApp(app: FastifyInstance, deps: Dependencies): void
     finish(active, "Operação interrompida. Confira o estado da conta no WhatsApp.");
     return { ok: true };
   });
+
+  return async () => {
+    check();
+    if (!writable() || scheduled || (job && (job.child || job.ended === undefined)))
+      throw Error("WhatsApp indisponível ou ocupado.");
+    scheduled = true;
+    try {
+      const result = await runner("wacli", { timeoutMs: 180000 })([
+        "--json",
+        "sync",
+        "--once",
+        "--presence-mode",
+        "quiet",
+        "--idle-exit",
+        "10s",
+      ]);
+      if (!result.ok || result.value.exitCode !== 0) throw Error("Confira a sincronização do WhatsApp.");
+      z.object({ success: z.literal(true), data: z.object({ synced: z.literal(true) }) }).parse(
+        JSON.parse(result.value.stdout),
+      );
+    } finally {
+      scheduled = false;
+    }
+  };
 }

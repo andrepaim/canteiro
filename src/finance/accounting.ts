@@ -131,12 +131,12 @@ export function accounts(p: Project): Account[] {
 }
 type Movement = Pick<Payment, "party" | "day" | "direction" | "amount">;
 
-function partyKey(name: string) {
+export function partyKey(name: string) {
   const key = name.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").trim().replace(/\s+/g, " ");
   return key === "sem identificacao" || !/[\p{L}\p{N}]/u.test(key) ? "" : key;
 }
 
-function manualMatches(p: Project, movement: Movement, targetId?: string) {
+export function manualMatches(p: Project, movement: Movement, targetId?: string) {
   const party = partyKey(movement.party);
   if (!party) return [];
   return active(p).filter(
@@ -293,6 +293,8 @@ export function post(ctx: Context, input: unknown, sourceId = "") {
     if (ctx.workspace.projects.some((other) => other.finance.payments.some((t) => t.sourceId === sourceId)))
       throw new Error("Movimento já conferido nesta empresa.");
     const matches = manualMatches(p, data, data.targetId);
+    if (!matches.length && data.targetId && manualMatches(p, data).length)
+      throw Error("Já existe uma baixa manual compatível. Confira o vínculo para evitar uma duplicação.");
     if (matches.length > 1) throw new Error("Mais de uma baixa possível. Confira o vínculo antes de conciliar.");
     if (matches[0]) {
       matches[0].sourceId = sourceId;

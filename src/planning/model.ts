@@ -105,15 +105,30 @@ export function suggest(ctx: Context, s: Suggestion): void {
     case "material":
       saveMaterial(ctx, { name: s.name, unit: s.unit, quantity: s.quantity, unitCost: s.unitCost });
       return;
+    case "work":
+      applyResources(ctx, "plan.worker.log", { workerId: s.workerId, day: s.day, quantity: s.quantity, note: s.note });
+      return;
+    case "quote":
+      applyResources(ctx, "plan.quote.answer", {
+        materialId: s.materialId,
+        quoteId: s.quoteId,
+        unitCost: s.unitCost,
+        expected: s.expected,
+      });
+      return;
+    case "return":
     case "delivery": {
       const m = get(ctx.project.planning.materials, parse(label, s.materialId));
-      const remaining = inventory(m).remaining;
-      if (!remaining) throw new Error("Pedido já entregue.");
+      const { remaining, available } = inventory(m);
+      if (s.quantity == null) throw Error("Informe a quantidade verificada na obra.");
+      if (s.kind === "delivery" && !remaining) throw Error("Pedido já entregue.");
+      if (s.kind === "delivery" && s.quantity > remaining) throw Error("A quantidade ultrapassa o saldo do pedido.");
+      if (s.kind === "return" && s.quantity > available) throw Error("Estoque insuficiente para devolver.");
       applyResources(ctx, "plan.material.move", {
         materialId: m.id,
-        kind: "Recebimento",
+        kind: s.kind === "return" ? "Devolução" : "Recebimento",
         day: parse(isoDate, s.day),
-        quantity: remaining,
+        quantity: s.quantity,
       });
       return;
     }

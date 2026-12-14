@@ -51,6 +51,8 @@ When a client writes “Paguei o sinal”, open **Caixa de entrada → Conferir 
 
 **WhatsApp voice notes** can be transcribed in Portuguese on the server. With `uv` installed, run `npm run setup:voice` once, then select **Transcrever áudios neste computador** when importing. Check the transcripts before authorizing analysis. Only the text goes to the model. [Voice setup and limits](docs/intelligence.md#transcrição-local).
 
+**Project automation** starts in **Integrações → Automação desta obra**. Select the sources, then choose **Buscar novidades**. Review WhatsApp files in **Arquivos**, compare supplier quote revisions and record partial deliveries. In **Financeiro**, match an invoice to the posted bank transaction or split the amount between bills. Scheduled reads, private supplier PDF filing and external AI analysis each have their own controls. [Configure automation and approvals](docs/automation.md).
+
 ### Take the diary to the site and share the result
 
 <p align="center">

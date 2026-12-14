@@ -84,6 +84,15 @@ export type Payment = z.output<typeof paymentSchema> & {
 };
 export type Milestone = z.output<typeof milestoneSchema> & { id: string };
 export interface Finance {
+  reviews?: {
+    sourceId: string;
+    entryId: string;
+    when: string;
+    fileIds: string[];
+    messages: { author: string; day: string; text: string; ref: string }[];
+    paymentIds: string[];
+  }[];
+  transfers?: { sourceId: string; entryId: string; to: string; when: string }[];
   lines: Line[];
   proposals: Proposal[];
   changes: Change[];

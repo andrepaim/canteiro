@@ -309,19 +309,25 @@ export async function registerSaldo(app: FastifyInstance, deps: Dependencies, ru
       };
     }),
   );
+  async function synchronize() {
+    if (!deps.enabled()) throw new SaldoError("Ative o Saldo.");
+    requireIdle();
+    syncing = true;
+    try {
+      const result = await run("sync", runner, stored(deps));
+      if (!z.object({ mode: z.string(), counts: z.object({}) }).safeParse(result).success)
+        throw new SaldoError("Confira a conclusão da sincronização no Saldo antes de repetir.", 409);
+      return { synced: true };
+    } finally {
+      syncing = false;
+    }
+  }
   app.post(`${api}/sync`, async (req, reply) =>
     route(reply, async () => {
       requireIdle();
       if (!confirmed.safeParse(req.body).success) throw new SaldoError("Confirme a sincronização incremental.");
-      syncing = true;
-      try {
-        const result = await run("sync", runner, stored(deps));
-        if (!z.object({ mode: z.string(), counts: z.object({}) }).safeParse(result).success)
-          throw new SaldoError("Confira a conclusão da sincronização no Saldo antes de repetir.", 409);
-        return { synced: true };
-      } finally {
-        syncing = false;
-      }
+      return synchronize();
     }),
   );
+  return synchronize;
 }

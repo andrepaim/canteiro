@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { runner } from "../../vendor/work-ledger/src/connectors/run.ts";
 import { preflight } from "../../vendor/work-ledger/src/connectors/wacli.ts";
+import { registerAutomation } from "../automation/routes.ts";
 import { registerChatGPT } from "../connections/chatgpt.ts";
 import type { settings } from "../connections/private.ts";
 import { registerSaldo } from "../connections/saldo.ts";
@@ -10,12 +11,15 @@ import { label } from "../domain/common.ts";
 import type { Workspace } from "../domain/types.ts";
 import { Refusal } from "../server/storage.ts";
 import { analyze } from "./analyze.ts";
+import { registerInsights } from "./insightRoutes.ts";
 import { chats, directory, periodSchema, read } from "./live.ts";
 import { askModel, requestSchema } from "./openai.ts";
 import { candidateSchema } from "./schema.ts";
 import { localAudio, voiceInstalled } from "./voice.ts";
 
 type Dependencies = {
+  db: import("../server/storage.ts").Archive;
+  time: () => number;
   get: () => Workspace;
   today: () => string;
   send: (projectId: string, revision: number, type: string, data: unknown) => void;
@@ -92,11 +96,13 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
     return setup();
   });
   const wa = () => enabled("WhatsApp");
+  registerInsights(app, { ai, project, today: deps.today, checked, wa, get: deps.get });
   const checkWa = () => {
     if (!wa()) throw new Refusal(disabled);
   };
-  await registerWhatsApp(app, { enabled: wa, owner: deps.owner });
-  await registerSaldo(app, { enabled: () => enabled("Saldo"), get: config.get, set: config.set });
+  const syncWhatsApp = registerWhatsApp(app, { enabled: wa, owner: deps.owner });
+  const syncSaldo = await registerSaldo(app, { enabled: () => enabled("Saldo"), get: config.get, set: config.set });
+  registerAutomation(app, { ...deps, options, ai, project, checked, syncWhatsApp, syncSaldo });
   app.get("/api/ai/whatsapp/status", async () => {
     checkWa();
     const readOnly = whatsappReadOnly();

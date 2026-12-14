@@ -110,8 +110,9 @@ function Selection({ project, items, onResult }: Props) {
         <div className="ai-review-set">
           <p>
             {items.length - bank} mensagens e {bank} movimentos selecionados. Enviamos o texto das mensagens, nomes de
-            até 80 tarefas e 80 pedidos, progresso e datas. O filtro tenta ocultar contatos, documentos e nomes
-            conhecidos. Confira se o texto pode ser compartilhado, pois ainda pode conter dados pessoais.
+            até 80 tarefas, 80 materiais e 80 cotações, progresso, datas e códigos de até 80 profissionais, com unidades
+            e formas de contratação. O filtro tenta ocultar contatos, documentos e nomes conhecidos. Confira se o texto
+            pode ser compartilhado, pois ainda pode conter dados pessoais.
           </p>
           <p>
             Do extrato e das contas da obra seguem apenas sentido, tipo de conta a conciliar, datas relativas e códigos

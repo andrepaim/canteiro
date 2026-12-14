@@ -2,6 +2,7 @@ import { ArrowRight, CalendarDays, Check, ChevronDown, Layers, LockKeyhole, Plus
 import { useState } from "react";
 import { distance, shift } from "../domain/common.ts";
 import type { ModuleProps } from "../domain/types.ts";
+import { ScopeReview } from "../intelligence/ScopeReview.tsx";
 import { Badge, Empty } from "../ui/common.tsx";
 import { type CalendarDialog, CalendarForm } from "./CalendarForm.tsx";
 import { pendingDependencies, phases, progress, tasks } from "./calendar.ts";
@@ -273,6 +274,7 @@ export function Plan(props: ModuleProps) {
           )}
         </div>
       </div>
+      {ready && editable && !schedule && <ScopeReview {...props} />}
       {ready && (
         <div className="card pl-overview">
           <div>

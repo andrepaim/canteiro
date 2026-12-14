@@ -3,16 +3,19 @@ import { useState } from "react";
 import { brl, day } from "../domain/common.ts";
 import type { Project, Suggestion } from "../domain/types.ts";
 import { targets } from "../finance/model.ts";
-import { materials, tasks } from "../planning/model.ts";
+import { tasks } from "../planning/model.ts";
 import { Badge, Empty, Field, Modal } from "../ui/common.tsx";
 import { Currency, NumberInput, type Props, Text } from "./fields.tsx";
 import { Import } from "./Import.tsx";
 import { describeSuggestion, labels } from "./intake.ts";
-import { type Entry, pending } from "./model.ts";
+import { type Entry, pending, relatedFiles } from "./model.ts";
+import { DelayImpact, OperationalReview } from "./OperationalReview.tsx";
+import { Followups } from "./Operations.tsx";
 import { Message } from "./Triage.tsx";
 
 function Evidence({ entry: e, p }: { entry: Entry; p: Project }) {
-  const file = p.files.find((f) => f.id === e.fileId);
+  const files = relatedFiles(p, e);
+  const reconciliation = e.origin === "Saldo" ? p.finance.reviews?.find((r) => r.entryId === e.id) : undefined;
   return (
     <div className="ai-evidence">
       <div className="actions">
@@ -34,17 +37,46 @@ function Evidence({ entry: e, p }: { entry: Entry; p: Project }) {
         </details>
       )}
       {e.context && <small>{e.context}</small>}
-      {file && (
-        <a href={`/api/files/${p.id}/${file.id}`} target="_blank" rel="noreferrer">
+      {files.map((file) => (
+        <a key={file.id} href={`/api/files/${p.id}/${file.id}`} target="_blank" rel="noreferrer">
           <FileText size={14} /> {file.name}
         </a>
+      ))}
+      {reconciliation && (
+        <details>
+          <summary>Conciliação · {reconciliation.paymentIds.length} baixas</summary>
+          {reconciliation.messages.map((m) => (
+            <p key={m.ref}>
+              {m.author} · {day(m.day)} · {m.text}
+            </p>
+          ))}
+          {p.files
+            .filter((f) => reconciliation.fileIds.includes(f.id))
+            .map((f) => (
+              <a key={f.id} href={`/api/files/${p.id}/${f.id}`} target="_blank" rel="noreferrer">
+                {f.name}
+              </a>
+            ))}
+        </details>
       )}
       <small>Ref. {e.ref}</small>
     </div>
   );
 }
 
-function Edit({ p, s, set, today }: { p: Project; s: Suggestion; set: (s: Suggestion) => void; today: string }) {
+function Edit({
+  p,
+  s,
+  set,
+  today,
+  bank,
+}: {
+  bank: boolean;
+  p: Project;
+  s: Suggestion;
+  set: (s: Suggestion) => void;
+  today: string;
+}) {
   switch (s.kind) {
     case "payment": {
       const list = targets(p).filter((t) => t.direction === s.direction && t.open >= s.amount);
@@ -53,8 +85,14 @@ function Edit({ p, s, set, today }: { p: Project; s: Suggestion; set: (s: Sugges
           <p className="full">
             {describeSuggestion(p, s)} em {day(s.day)}. O extrato permanece intacto.
           </p>
-          <Text title="Contraparte" value={s.party} set={(party) => set({ ...s, party })} />
-          <Text title="Descrição" value={s.memo} set={(memo) => set({ ...s, memo })} />
+          {bank ? (
+            <p className="full">{s.memo}</p>
+          ) : (
+            <>
+              <Text title="Contraparte" value={s.party} set={(party) => set({ ...s, party })} />
+              <Text title="Descrição" value={s.memo} set={(memo) => set({ ...s, memo })} />
+            </>
+          )}
           <div className="full">
             <Field
               label="Vincular ao financeiro"
@@ -105,32 +143,6 @@ function Edit({ p, s, set, today }: { p: Project; s: Suggestion; set: (s: Sugges
           )}
         </>
       );
-    case "delivery":
-      return (
-        <>
-          <Field label="Pedido" hint="Confirma o recebimento de todo o saldo pendente.">
-            <select required value={s.materialId} onChange={(e) => set({ ...s, materialId: e.target.value })}>
-              <option value="">Selecione</option>
-              {materials(p)
-                .filter((m) => m.order)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-            </select>
-          </Field>
-          <Field label="Recebido em">
-            <input
-              type="date"
-              required
-              max={today}
-              value={s.day}
-              onChange={(e) => set({ ...s, day: e.target.value })}
-            />
-          </Field>
-        </>
-      );
     case "change":
       return (
         <>
@@ -164,29 +176,24 @@ function Edit({ p, s, set, today }: { p: Project; s: Suggestion; set: (s: Sugges
           <Currency title="Custo unitário (R$)" value={s.unitCost} set={(unitCost) => set({ ...s, unitCost })} />
         </>
       );
-    case "issue":
-      return (
-        <div className="full stack">
-          <Text title="Título da ocorrência" value={s.title} set={(title) => set({ ...s, title })} />
-          <Field label="Detalhes">
-            <textarea
-              required
-              maxLength={1000}
-              value={s.detail}
-              onChange={(e) => set({ ...s, detail: e.target.value })}
-            />
-          </Field>
-        </div>
-      );
+    default:
+      return <OperationalReview p={p} s={s} set={set} today={today} />;
   }
 }
 
-function Review({ entry, close, project, send, today }: Props & { entry: Entry; close: () => void }) {
+function Review({ entry, close, project, send, today, workspace, go }: Props & { entry: Entry; close: () => void }) {
   const [s, set] = useState(entry.suggestion);
+  const [linkedFiles, selectFiles] = useState(entry.fileId ? [entry.fileId] : []);
+  const sources = ["issue", "diary", "warranty", "followup"].includes(s.kind) ? relatedFiles(project, entry) : [];
   const [busy, wait] = useState(false);
   async function decide(confirm: boolean) {
     wait(true);
-    if (await send(confirm ? "ai.confirm" : "ai.reject", { id: entry.id, ...(confirm ? { suggestion: s } : {}) }))
+    if (
+      await send(confirm ? "ai.confirm" : "ai.reject", {
+        id: entry.id,
+        ...(confirm ? { suggestion: s, ...(sources.length ? { linkedFiles } : {}) } : {}),
+      })
+    )
       close();
     wait(false);
   }
@@ -200,8 +207,39 @@ function Review({ entry, close, project, send, today }: Props & { entry: Entry; 
         }}
       >
         <Evidence p={project} entry={entry} />
+        {!!sources.length && (
+          <fieldset className="stack">
+            <legend>Anexar ao registro privado</legend>
+            {sources.map((f) => (
+              <label key={f.id} className="ai-check">
+                <input
+                  type="checkbox"
+                  checked={linkedFiles.includes(f.id)}
+                  disabled={linkedFiles.length >= 20 && !linkedFiles.includes(f.id)}
+                  onChange={(e) =>
+                    selectFiles(e.target.checked ? [...linkedFiles, f.id] : linkedFiles.filter((id) => id !== f.id))
+                  }
+                />
+                {f.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div className="form-grid">
-          <Edit p={project} today={today} s={s} set={set} />
+          <Edit bank={entry.origin === "Saldo"} p={project} today={today} s={s} set={set} />
+          {s.kind === "delay" && <DelayImpact p={project} workspace={workspace} s={s} />}
+          {s.kind === "payment" && entry.origin === "Saldo" && (
+            <button
+              type="button"
+              className="btn full"
+              onClick={() => {
+                close();
+                go("finance");
+              }}
+            >
+              Conferir documentos e dividir baixa
+            </button>
+          )}
         </div>
         <div className="row">
           <button className="btn danger" type="button" disabled={busy} onClick={() => decide(false)}>
@@ -269,6 +307,7 @@ export function InboxView(props: Props) {
           </div>
         </details>
       )}
+      <Followups {...props} />
       <div className="tabs">
         <button type="button" className={history ? "" : "active"} onClick={() => set(false)}>
           Pendentes ({pending(p)})
@@ -312,7 +351,7 @@ export function InboxView(props: Props) {
                       {e.decided && new Date(e.decided).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                     </small>
                   </details>
-                ) : e.suggestion.kind === "issue" ? (
+                ) : e.suggestion.kind === "issue" || e.suggestion.kind === "followup" ? (
                   e.suggestion.title !== e.suggestion.detail && <p className="muted">{e.suggestion.detail}</p>
                 ) : (
                   <p className="muted">{e.text.slice(0, 160)}</p>

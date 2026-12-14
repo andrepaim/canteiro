@@ -226,3 +226,35 @@
     font-size: 12px;
   }
 }
+.fin-review {
+  overflow-wrap: anywhere;
+}
+.fin .fin-review small {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-line;
+}
+.fin-review .row,
+.fin-review .actions {
+  flex-wrap: wrap;
+}
+.fin-allocation {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 135px;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+@media screen and (max-width: 530px) {
+  .fin-allocation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.fin details.fin-comparison {
+  max-width: 100%;
+  font-size: 14px;
+}
+.fin-comparison[open] summary {
+  margin-bottom: 12px;
+}

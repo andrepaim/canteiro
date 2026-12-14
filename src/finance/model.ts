@@ -2,7 +2,7 @@ import { z } from "zod";
 import { cents, isoDate, label, shift } from "../domain/common.ts";
 import type { Context, Project, Suggestion } from "../domain/types.ts";
 import { costs, phases } from "../planning/model.ts";
-import { active, addMilestone, paidFor, post, reverse, summary } from "./accounting.ts";
+import { active, addMilestone, paidFor, post, summary } from "./accounting.ts";
 import {
   baseline,
   billSchema,
@@ -23,6 +23,7 @@ import {
   total,
   visibleLines,
 } from "./contracts.ts";
+import { invoiceMatches, pendingInvoices, reconcile, reverseMovement, transferMovement } from "./reconcile.ts";
 
 export { accounts, paidFor, summary, targets } from "./accounting.ts";
 export type { Finance } from "./contracts.ts";
@@ -202,9 +203,22 @@ export function apply(ctx: Context, type: string, data: unknown) {
       );
       return decideChange(ctx, id, version, approved, evidence);
     }
+    case "finance.invoice.link": {
+      const input = parse(z.strictObject({ fileId: label, targetId: label }), data);
+      const file = pendingInvoices(p).find((f) => f.id === input.fileId);
+      if (!file?.intake || !invoiceMatches(p, input.fileId).some((a) => a.id === input.targetId))
+        throw Error("Confira a nota fiscal e a conta desta obra.");
+      file.intake.linked = input.targetId;
+      return;
+    }
     case "finance.bill.add": {
       const bill = parse(billSchema, data);
       checkFile(p, bill.fileId);
+      if (
+        p.files.some((file) => file.id === bill.fileId && file.intake?.category === "Nota fiscal") &&
+        !pendingInvoices(p).some((file) => file.id === bill.fileId)
+      )
+        throw Error("Esta nota fiscal já está vinculada. Confira a conta existente.");
       checkPhase(p, bill.phaseId);
       f.bills.push({ ...bill, id: ctx.id() });
       return;
@@ -234,8 +248,12 @@ export function apply(ctx: Context, type: string, data: unknown) {
     }
     case "finance.payment":
       return post(ctx, data);
+    case "finance.reconcile":
+      return reconcile(ctx, data);
+    case "finance.transfer":
+      return transferMovement(ctx, data);
     case "finance.reverse":
-      return reverse(ctx, data);
+      return reverseMovement(ctx, data);
     default:
       throw new Error("Ação financeira desconhecida.");
   }

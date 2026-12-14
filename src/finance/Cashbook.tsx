@@ -6,11 +6,14 @@ import { Badge, Empty, Field } from "../ui/common.tsx";
 import { type Account, accounts, expenses, paidFor, summary } from "./accounting.ts";
 import { baseline, type Payment, total } from "./contracts.ts";
 import { cashflow, forecast, friday } from "./insights.ts";
+import { Reconciliation, ReviewEvidence } from "./Reconciliation.tsx";
+import { invoiceMatches, pendingBank, pendingInvoices } from "./reconcile.ts";
 import { Attachment, Cash, Evidence, Form, type FormProps, Phase, readMoney, Stat } from "./Shared.tsx";
 
 type Edit =
   | { mode: "payment"; account?: Account }
-  | { mode: "bill" | "milestone" }
+  | { mode: "bill"; invoice?: string }
+  | { mode: "milestone" }
   | { mode: "reverse"; tx: Payment }
   | { mode: "cancel" | "unplan"; id: string };
 function Posting({ project: p, today, send, close, account }: FormProps & { account?: Account }) {
@@ -97,7 +100,8 @@ function Posting({ project: p, today, send, close, account }: FormProps & { acco
 function Dialog({ edit, ...props }: FormProps & { edit: Edit }) {
   const { project: p, today, send, close } = props;
   if (edit.mode === "payment") return <Posting {...props} account={edit.account} />;
-  if (edit.mode === "bill")
+  if (edit.mode === "bill") {
+    const invoice = p.files.find((f) => f.id === edit.invoice);
     return (
       <Form
         title="Nova despesa"
@@ -120,20 +124,26 @@ function Dialog({ edit, ...props }: FormProps & { edit: Edit }) {
         <p className="full">
           Inclua apenas despesas fora de Materiais e Equipe. O pagamento será registrado em uma baixa separada.
         </p>
+        {invoice && (
+          <div className="full">
+            <Attachment p={p} id={invoice.id} />
+            <small>{invoice.intake?.description}</small>
+          </div>
+        )}
         <Field label="Descrição">
-          <input name="name" maxLength={180} required />
+          <input name="name" maxLength={180} defaultValue={invoice?.name} required />
         </Field>
         <Field label="Fornecedor">
-          <input name="party" maxLength={180} required />
+          <input name="party" maxLength={180} defaultValue={invoice?.intake?.party} required />
         </Field>
-        <Cash name="amount" label="Valor (R$)" />
+        <Cash name="amount" label="Valor (R$)" value={invoice?.intake?.amount ?? undefined} />
         <Field label="Vencimento">
-          <input type="date" name="due" defaultValue={today} required />
+          <input type="date" name="due" defaultValue={invoice ? "" : today} required />
         </Field>
         <Phase p={p} />
         <div className="stack">
           <label>
-            <input type="checkbox" name="incurred" defaultChecked />
+            <input type="checkbox" name="incurred" defaultChecked={!invoice} />
             Custo já realizado
           </label>
           <label>
@@ -141,9 +151,10 @@ function Dialog({ edit, ...props }: FormProps & { edit: Edit }) {
             Reembolsável pelo cliente
           </label>
         </div>
-        <Evidence p={p} />
+        <Evidence p={p} id={invoice?.id} />
       </Form>
     );
+  }
   if (edit.mode === "milestone")
     return (
       <Form
@@ -179,6 +190,10 @@ function Dialog({ edit, ...props }: FormProps & { edit: Edit }) {
       </Form>
     );
   if (edit.mode !== "reverse" && edit.mode !== "cancel") return null;
+  const parts =
+    edit.mode === "reverse"
+      ? p.finance.payments.filter((t) => edit.tx.sourceId && t.sourceId === edit.tx.sourceId)
+      : [];
   return (
     <Form
       title={edit.mode === "reverse" ? "Estornar baixa" : "Cancelar despesa"}
@@ -192,8 +207,11 @@ function Dialog({ edit, ...props }: FormProps & { edit: Edit }) {
     >
       {edit.mode === "reverse" && (
         <p className="full">
-          Estornar {brl(edit.tx.amount)} de {day(edit.tx.day)} · {edit.tx.party}. O lançamento original será preservado
-          no histórico.
+          Estornar{" "}
+          {parts.length > 1
+            ? `todas as ${parts.length} partes do movimento de ${brl(total(parts.map((t) => t.amount)))}`
+            : brl(edit.tx.amount)}{" "}
+          de {day(edit.tx.day)} · {edit.tx.party}. O lançamento original será preservado no histórico.
         </p>
       )}
       <div className="full">
@@ -303,6 +321,7 @@ function Statement({ p, onEdit }: { p: Project; onEdit: (edit: Edit) => void }) 
               {t.memo} {t.sourceId && ` · ${t.sourceId}`}
             </p>
             <Attachment p={p} id={t.fileId} />
+            {t.sourceId && <ReviewEvidence p={p} sourceId={t.sourceId} />}
             {t.reversal && (
               <p className="negative">
                 Estorno em {day(t.reversal.when.slice(0, 10))} · {t.reversal.reason}
@@ -327,6 +346,7 @@ function Statement({ p, onEdit }: { p: Project; onEdit: (edit: Edit) => void }) 
 function Balances({ project: p, today, send, onEdit }: ModuleProps & { onEdit: (edit: Edit) => void }) {
   const all = accounts(p);
   const costs = expenses(p);
+  const invoices = pendingInvoices(p);
   const [show, setShow] = useState("open");
   const list = all.filter(
     (a) => show === "all" || (show === "open" && (a.open || a.settled > a.amount)) || (show === a.direction && a.open),
@@ -339,6 +359,47 @@ function Balances({ project: p, today, send, onEdit }: ModuleProps & { onEdit: (
   const thirty = forecast(p, today, 30);
   return (
     <>
+      {invoices.length > 0 && (
+        <section className="card stack">
+          <div>
+            <h2>Notas fiscais sem vínculo</h2>
+            <p>Confira contas existentes antes de criar uma despesa. Vincular uma nota mantém o saldo da conta.</p>
+          </div>
+          {invoices.map((file) => {
+            const matches = invoiceMatches(p, file.id);
+            return (
+              <div className="list-row" key={file.id}>
+                <div>
+                  <Attachment p={p} id={file.id} />
+                  <small>
+                    {file.intake?.party} · {file.intake?.amount != null ? brl(file.intake.amount) : "Valor a conferir"}{" "}
+                    · {day(file.day)}
+                  </small>
+                </div>
+                <div className="actions">
+                  {matches.map((a) => (
+                    <button
+                      type="button"
+                      className="btn small"
+                      key={a.id}
+                      onClick={() => send("finance.invoice.link", { fileId: file.id, targetId: a.id })}
+                    >
+                      Vincular a {a.name} · {day(a.due)}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => onEdit({ mode: "bill", invoice: file.id })}
+                  >
+                    Preparar despesa
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
       <section className="card stack">
         <div className="row">
           <div>
@@ -437,6 +498,14 @@ function Balances({ project: p, today, send, onEdit }: ModuleProps & { onEdit: (
                     {cost?.reimbursable ? " · Reembolsável" : ""}
                   </p>
                   {bill && <Attachment p={p} id={bill.fileId} />}
+                  {p.files
+                    .filter(
+                      (file) =>
+                        file.intake?.linked === a.id || (file.intake?.linked && `cost:${file.intake.linked}` === a.id),
+                    )
+                    .map((file) => (
+                      <Attachment key={file.id} p={p} id={file.id} />
+                    ))}
                 </div>
                 <div>
                   <strong>
@@ -487,7 +556,8 @@ function Balances({ project: p, today, send, onEdit }: ModuleProps & { onEdit: (
   );
 }
 export function Cashbook(props: ModuleProps) {
-  const [tab, setTab] = useState("Contas");
+  const bankCount = pendingBank(props.project).length;
+  const [tab, setTab] = useState(bankCount ? "Conciliação" : "Contas");
   const [edit, setEdit] = useState<Edit>();
   const { project: p } = props;
   const s = summary(p);
@@ -527,14 +597,17 @@ export function Cashbook(props: ModuleProps) {
         <Stat label="A reembolsar à empresa" value={s.advanced} hint="Incluído em a receber" />
       </div>
       <div className="tabs">
-        {["Contas", "Extrato", "Caixa da empresa"].map((t) => (
+        {["Contas", "Conciliação", "Extrato", "Caixa da empresa"].map((t) => (
           <button className={tab === t ? "active" : ""} key={t} onClick={() => setTab(t)}>
             {t}
+            {t === "Conciliação" && bankCount > 0 ? ` (${bankCount})` : ""}
           </button>
         ))}
       </div>
       {tab === "Contas" ? (
         <Balances {...props} onEdit={setEdit} />
+      ) : tab === "Conciliação" ? (
+        <Reconciliation {...props} />
       ) : tab === "Extrato" ? (
         <Statement p={p} onEdit={setEdit} />
       ) : (

@@ -470,8 +470,8 @@ export function Import({
                       {options.model && (
                         <label className="ai-check">
                           <input type="checkbox" checked={remote} onChange={(e) => allow(e.target.checked)} />
-                          Autorizo enviar somente o relato e o contexto de tarefas e materiais à OpenAI. A gravação
-                          permanece local.
+                          Autorizo enviar somente o relato e o contexto de tarefas, materiais, equipe e cotações à
+                          OpenAI. A gravação permanece local.
                         </label>
                       )}
                     </>
@@ -485,8 +485,8 @@ export function Import({
                     options.model && (
                       <label className="ai-check">
                         <input type="checkbox" checked={remote} onChange={(e) => allow(e.target.checked)} />
-                        Autorizo enviar relato, anexo, até 100 tarefas e materiais à OpenAI para análise. A consulta usa
-                        o plano ou os créditos da conta conectada.
+                        Autorizo enviar relato, anexo, até 100 tarefas e materiais, 80 profissionais e cotações à OpenAI
+                        para análise. A consulta usa o plano ou os créditos da conta conectada.
                       </label>
                     )
                   )}

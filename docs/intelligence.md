@@ -34,7 +34,7 @@ pix-exemplo-10;2026-04-20;1.250,00;Cliente exemplo;Sinal
 compra-exemplo-11;2026-04-20;-89,90;Loja exemplo;Argamassa
 ```
 
-A prévia sugere a obra a partir de nome, cliente, endereço e correspondências financeiras com a mesma contraparte. Uma indicação de outra obra deixa a linha desmarcada. Para importá-la no destino correto, troque de obra e consulte novamente. A sugestão de vínculo prioriza baixas manuais da mesma data, sentido, valor e contraparte, inclusive em contas já quitadas. Se não houver baixa manual compatível, busca uma conta aberta da mesma contraparte com o mesmo sentido e saldo exato. Confira o vínculo manualmente, especialmente se duas contas tiverem o mesmo valor. Confirme recebimentos de material somente se chegou todo o saldo pendente. Para entrega parcial, use **Materiais**.
+A prévia sugere a obra a partir de nome, cliente, endereço e correspondências financeiras com a mesma contraparte. Uma indicação de outra obra deixa a linha desmarcada. Para importá-la no destino correto, troque de obra e consulte novamente. A sugestão de vínculo prioriza baixas manuais da mesma data, sentido, valor e contraparte, inclusive em contas já quitadas. Se não houver baixa manual compatível, busca uma conta aberta da mesma contraparte com o mesmo sentido e saldo exato. Confira o vínculo manualmente, especialmente se duas contas tiverem o mesmo valor. Informe a quantidade recebida, inclusive em entregas parciais. Confira a unidade e o saldo do pedido.
 
 O ID bancário vincula o movimento em toda a empresa. Preserve o ID original quando alternar entre importação manual e conector. Alterar esse ID pode fazer um lançamento parecer novo. A revisão mantém valor, sentido, data e identificação do extrato. Uma baixa manual compatível pode receber o vínculo durante a conciliação. Dados incompatíveis devem ser recusados. A recusa fica no histórico e impede reimportação na mesma obra. Uma mensagem de WhatsApp ou comprovante não gera baixa bancária.
 
@@ -61,7 +61,7 @@ Na [instalação privada](deployment.md), abra **Configurações → Integraçõ
 
 Em **Caixa de entrada → Conferir período**, marque as conversas e a conta, escolha as datas e use **Ver prévia**. Para uma consulta avulsa, use **Importar**. Para comparar mensagens coladas com movimentos colados, abra **Comparar com extrato do Saldo** no formulário do WhatsApp.
 
-Os conectores do Work Ledger validam as leituras locais com `--json --read-only`. O WhatsApp fornece textos e legendas. A opção de transcrição permite baixar áudios temporariamente. O Saldo fornece movimentos efetivados em reais. Confira a data da última sincronização de cada fonte. Nenhuma rotina importa dados em segundo plano. Use até 31 dias e 100 registros por prévia. Reduza as fontes ou cole trechos se o volume for maior. O filtro do extrato usa as datas do Saldo. Os registros da obra seguem o fuso de São Paulo. Um movimento perto da meia-noite UTC pode aparecer no dia civil anterior.
+Os conectores do Work Ledger validam as leituras locais com `--json --read-only`. O WhatsApp fornece textos e legendas. A opção de transcrição permite baixar áudios temporariamente. O Saldo fornece movimentos efetivados em reais. Confira a data da última sincronização de cada fonte. A coleta agendada é opcional e requer [regras por obra](automation.md). Use até 31 dias e 100 registros por prévia. Reduza as fontes ou cole trechos se o volume for maior. O filtro do extrato usa as datas do Saldo. Os registros da obra seguem o fuso de São Paulo. Um movimento perto da meia-noite UTC pode aparecer no dia civil anterior.
 
 ### Transcrição local
 
@@ -87,7 +87,7 @@ As opções salvas na interface têm prioridade sobre os valores iniciais do amb
 3. Volte a **Integrações**. Confira a conta e escolha o **Modelo do ChatGPT**. O primeiro modelo disponível vem selecionado. **Atualizar modelos** consulta a lista da conta sem enviar dados da obra. Se o acesso ao plano estiver pendente, escolha **Autorizar plano**.
 4. A seleção vale para todas as obras. **Adicionar outra conta** cria um vínculo separado. **Usar conta** alterna entre sessões. **Sair do ChatGPT** solicita a revogação e apaga os tokens locais. **Entrar novamente** reutiliza o cadastro da conta. Se a revogação não for confirmada, confira o acesso nas configurações do ChatGPT.
 
-Cada envio exige consentimento e pode consumir o plano ou os créditos da conta. Confira se o material pode ser compartilhado. Em caso de limite, [gerencie o uso](https://chatgpt.com/settings/usage) ou continue com as sugestões locais. A disponibilidade depende da conta, do modelo e das [limitações do plano](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Para áudio, use o ditado ou a transcrição local. Imagens e PDFs exigem um modelo compatível.
+Cada envio exige consentimento por consulta ou uma regra explícita de análise automática e pode consumir o plano ou os créditos da conta. Confira se o material pode ser compartilhado. Em caso de limite, [gerencie o uso](https://chatgpt.com/settings/usage) ou continue com as sugestões locais. A disponibilidade depende da conta, do modelo e das [limitações do plano](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Para áudio, use o ditado ou a transcrição local. Imagens e PDFs exigem um modelo compatível.
 
 **Instalações anteriores** podem manter sua configuração existente de API (`CANTEIRO_OPENAI_KEY` e `CANTEIRO_OPENAI_MODEL` ou uma chave já salva) até o primeiro login validado. A partir dele, o Canteiro usa somente a conta ChatGPT para consultas externas. Sair, perder a autorização ou atingir a cota não reativa cobranças pela API. Use **Remover chave anterior** para apagar uma chave salva no Canteiro. A configuração do ambiente do servidor continua sob controle do administrador.
 
@@ -101,10 +101,10 @@ Para extrato isolado ou exemplos, em **Analisar seleção com OpenAI**, escolha 
 
 | Ação | Dados enviados |
 | --- | --- |
-| Analisar conversa ou seleção | Textos, transcrições selecionadas, horários, códigos de conversa e autor, relações de resposta, data de referência, nomes de até 80 tarefas e 80 pedidos, prazos e progresso. Para movimentos e contas elegíveis, seguem códigos temporários de contraparte e valor, sentido, tipo de conta e datas relativas. Descrições e identificadores do extrato ficam no servidor. O filtro de texto tenta ocultar dados conhecidos, mas pode deixar dados pessoais nas mensagens e nos nomes. |
+| Analisar conversa ou seleção | Textos, transcrições selecionadas, horários, códigos de conversa e autor, relações de resposta, data de referência, nomes de até 80 tarefas e 80 pedidos, prazos, progresso e referências de equipe e cotações. Para movimentos e contas elegíveis, seguem códigos temporários de contraparte e valor, sentido, tipo de conta e datas relativas. Descrições e identificadores do extrato ficam no servidor. O filtro de texto tenta ocultar dados conhecidos, mas pode deixar dados pessoais nas mensagens e nos nomes. |
 | Gerar plano com OpenAI | Descrição e data de referência. |
 | Consultar com OpenAI | Pergunta, data, até 100 tarefas com datas e progresso, até 100 identificações e nomes de materiais, totais financeiros e previsão de 30 dias. |
-| Analisar relato de campo | Texto, data, anexo selecionado e o mesmo recorte de tarefas e materiais, sem o resumo financeiro. |
+| Analisar relato de campo | Texto, data, anexo selecionado, tarefas, materiais, até 80 profissionais e cotações. |
 | Transcrever localmente | Nenhum dado enviado à OpenAI durante a transcrição. |
 | Transcrever áudio na nuvem (apenas API anterior) | Gravação escolhida. Na análise de campo, a transcrição também segue para interpretação. |
 

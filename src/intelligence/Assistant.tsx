@@ -1,10 +1,13 @@
 import { ArrowRight, ArrowUpRight, Check, ClipboardList, MessageCircle, Plus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { brl, day } from "../domain/common.ts";
 import type { BriefPlan } from "../domain/types.ts";
 import { Badge, Field } from "../ui/common.tsx";
+import { PriceBenchmarks } from "./CostReview.tsx";
+import { EvidenceQuestions } from "./EvidenceQuestions.tsx";
 import { api, Currency, Dictation, explain, NumberInput, type Props, Text } from "./fields.tsx";
-import { type Answer, answer, estimate, localDraft } from "./local.ts";
+import { records } from "./insights.ts";
+import { answer, estimate, localDraft } from "./local.ts";
 import type { Draft } from "./schema.ts";
 
 export function Assistant(props: Props) {
@@ -31,43 +34,20 @@ export function Assistant(props: Props) {
   );
 }
 
-function Questions({ project, workspace, today, go, options }: Props) {
+function Questions(props: Props) {
+  const { project, workspace, today, go } = props;
   const [question, set] = useState("");
   const [local, setLocal] = useState("");
-  const [remote, show] = useState<Answer>();
-  const [busy, wait] = useState(false);
-  const [consent, allow] = useState(false);
-  const [error, fail] = useState("");
   const resultRef = useRef<HTMLElement>(null);
   function revealAnswer() {
     window.requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "nearest" }));
   }
-  const result = remote || (local ? answer(local, project, workspace, today) : null);
+  const sources = useMemo(() => records(project, today), [project, today]);
+  const result = local ? answer(local, project, workspace, today) : null;
   function submit(q: string) {
     set(q);
     setLocal(q);
-    show(undefined);
     revealAnswer();
-    fail("");
-  }
-  async function openAI() {
-    wait(true);
-    fail("");
-    try {
-      const data = await api<{ answer: string }>("model", {
-        mode: "ask",
-        projectId: project.id,
-        text: question,
-        consent,
-      });
-      show({ title: "Leitura da OpenAI • confira nos registros", lines: [data.answer], page: "summary" });
-      revealAnswer();
-    } catch (e) {
-      fail(explain(e));
-    } finally {
-      wait(false);
-      allow(false);
-    }
   }
   return (
     <>
@@ -88,11 +68,13 @@ function Questions({ project, workspace, today, go, options }: Props) {
             aria-label="Pergunta sobre a obra"
             placeholder="Quanto falta receber?"
             value={question}
-            disabled={busy}
             maxLength={1000}
-            onChange={(e) => set(e.target.value)}
+            onChange={(e) => {
+              setLocal("");
+              set(e.target.value);
+            }}
           />
-          <button className="btn primary" type="submit" disabled={busy || !question.trim()}>
+          <button className="btn primary" type="submit" disabled={!question.trim()}>
             Perguntar <ArrowRight />
           </button>
         </div>
@@ -105,29 +87,17 @@ function Questions({ project, workspace, today, go, options }: Props) {
             "O que merece atenção?",
             "Qual o avanço?",
           ].map((q) => (
-            <button key={q} type="button" className="btn small" disabled={busy} onClick={() => submit(q)}>
+            <button key={q} type="button" className="btn small" onClick={() => submit(q)}>
               {q}
             </button>
           ))}
         </div>
-        {options.model && (
-          <details>
-            <summary>Consultar com OpenAI</summary>
-            <div className="stack">
-              <label className="ai-check">
-                <input type="checkbox" checked={consent} onChange={(e) => allow(e.target.checked)} />
-                Autorizo enviar a pergunta, até 100 tarefas e materiais, totais e previsão financeira da obra à OpenAI.
-              </label>
-              <div>
-                <button className="btn" type="button" disabled={!question.trim() || !consent || busy} onClick={openAI}>
-                  {busy ? "Consultando…" : "Consultar com OpenAI"}
-                </button>
-              </div>
-            </div>
-          </details>
-        )}
-        {error && <p role="alert">{error}</p>}
+        <small>
+          O cálculo local usa os registros da obra. Abra as fontes para pesquisar conversas e consultar trechos
+          selecionados.
+        </small>
       </form>
+      <EvidenceQuestions list={sources} key={workspace.revision + ":" + question} question={question} {...props} />
       {result && (
         <article ref={resultRef} className="card stack ai-result" aria-live="polite">
           <div>
@@ -305,6 +275,7 @@ function DraftForm({
   remote,
   back,
   project: p,
+  workspace,
   go,
   send,
 }: Props & { initial: Draft; description: string; remote: boolean; back: () => void }) {
@@ -423,6 +394,24 @@ function DraftForm({
           </button>
         </div>
       </section>
+      <PriceBenchmarks
+        workspace={workspace}
+        project={p}
+        plan={plan}
+        adjust={(days) =>
+          change((n) =>
+            n.phases.forEach((phase, i) => {
+              phase.days = days[i];
+            }),
+          )
+        }
+        apply={(i, price) => {
+          setKeys({ ...keys, materials: keys.materials.map((k, j) => (i === j ? crypto.randomUUID() : k)) });
+          change((n) => {
+            n.materials[i].unitCost = price;
+          });
+        }}
+      />
       <section className="card stack">
         <h2>Materiais</h2>
         {plan.materials.map((m, i) => (

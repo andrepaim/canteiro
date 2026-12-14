@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cents } from "../domain/common.ts";
+import { cents, label } from "../domain/common.ts";
 import type { Context, Project, Suggestion } from "../domain/types.ts";
 import * as finance from "../finance/model.ts";
 import * as planning from "../planning/model.ts";
@@ -11,6 +11,7 @@ import {
   type Candidate,
   candidateSchema,
   decisionSchema,
+  followupSchema,
   type MessageEvidence,
   reviewSchema,
   triageImport,
@@ -22,8 +23,21 @@ export type Entry = Candidate & {
   status: "Pendente" | "Confirmada" | "Recusada";
   decided?: string;
   original: Suggestion;
+  linkedFiles?: string[];
 };
+type Followup = z.infer<typeof followupSchema> & {
+  id: string;
+  created: string;
+  done?: string;
+  entryId?: string;
+  issueId?: string;
+  files: string[];
+};
+export function openFollowups(p: Project) {
+  return (p.inbox.followups ?? []).filter((f) => !f.done);
+}
 export interface Inbox {
+  followups?: Followup[];
   entries: Entry[];
   messages?: MessageEvidence[];
   briefs: (z.infer<typeof briefingSchema> & { created: string })[];
@@ -150,8 +164,34 @@ function current(ctx: Context, id: string) {
   return entry;
 }
 
-function accept(ctx: Context, s: Suggestion, entry: Entry) {
+export function relatedFiles(p: Project, e: Entry) {
+  const refs = new Set([e.ref, ...(e.supporting ?? [])]);
+  return p.files.filter(
+    (f) => f.id === e.fileId || (e.origin === "WhatsApp" && f.intake?.refs.some((ref) => refs.has(ref))),
+  );
+}
+function accept(ctx: Context, s: Suggestion, entry: Entry, linkedFiles?: string[]) {
+  const files = linkedFiles ?? (entry.fileId ? [entry.fileId] : []);
+  if (linkedFiles) {
+    const allowed = relatedFiles(ctx.project, entry);
+    if (
+      !["issue", "diary", "warranty", "followup"].includes(s.kind) ||
+      files.some((id) => !allowed.some((f) => f.id === id)) ||
+      new Set(files).size !== files.length
+    )
+      throw Error("Confira os anexos selecionados nesta obra.");
+  }
   switch (s.kind) {
+    case "followup":
+      ctx.project.inbox.followups ??= [];
+      ctx.project.inbox.followups.push({ ...s, files, id: ctx.id(), created: ctx.now, entryId: entry.id });
+      break;
+    case "diary":
+      siteApply(ctx, "site.note", { day: s.day, text: s.text, next: s.next, files, published: false });
+      break;
+    case "warranty":
+      siteApply(ctx, "site.warranty", { ...s, files, published: false });
+      break;
     case "payment":
       finance.suggest(ctx, s);
       break;
@@ -163,7 +203,7 @@ function accept(ctx: Context, s: Suggestion, entry: Entry) {
       });
       break;
     case "issue":
-      siteApply(ctx, "site.issue", { title: s.title, detail: s.detail, files: entry.fileId ? [entry.fileId] : [] });
+      siteApply(ctx, "site.issue", { title: s.title, detail: s.detail, files });
       break;
     default:
       planning.suggest(ctx, s);
@@ -172,6 +212,28 @@ function accept(ctx: Context, s: Suggestion, entry: Entry) {
 
 function applyCommand(ctx: Context, type: string, data: unknown) {
   switch (type) {
+    case "ai.reclassify": {
+      const { id, suggestion } = z.strictObject({ id: label, suggestion: followupSchema }).parse(data);
+      const issue = ctx.project.site.issues.find((i) => i.id === id && !i.resolved);
+      if (!issue) throw Error("Pendência indisponível ou já resolvida.");
+      siteApply(ctx, "site.resolve", { id, resolution: "Reclassificada para acompanhamento • " + suggestion.title });
+      ctx.project.inbox.followups ??= [];
+      ctx.project.inbox.followups.push({
+        ...suggestion,
+        issueId: id,
+        id: ctx.id(),
+        created: ctx.now,
+        files: [...issue.files],
+      });
+      break;
+    }
+    case "ai.finish": {
+      const { id } = decisionSchema.parse(data);
+      const row = openFollowups(ctx.project).find((f) => f.id === id);
+      if (!row) throw Error("Acompanhamento indisponível ou já encerrado.");
+      row.done = ctx.now;
+      break;
+    }
     case "ai.triage":
       importReview(ctx, data);
       break;
@@ -186,20 +248,25 @@ function applyCommand(ctx: Context, type: string, data: unknown) {
       break;
     }
     case "ai.confirm": {
-      const { id, suggestion: s } = reviewSchema.parse(data);
+      const { id, suggestion: s, linkedFiles } = reviewSchema.parse(data);
       const entry = current(ctx, id);
       const original = entry.original;
-      if (s.kind !== original.kind) throw Error("A natureza da sugestão mudou. Recuse e importe novamente.");
+      const reclassifying =
+        (original.kind === "issue" && s.kind === "followup") || (s.kind === "issue" && original.kind === "followup");
+      if (!reclassifying && s.kind !== original.kind)
+        throw Error("A natureza da sugestão mudou. Recuse e importe novamente.");
       if (
         s.kind === "payment" &&
         original.kind === "payment" &&
         (s.day !== original.day ||
           s.amount !== original.amount ||
           s.direction !== original.direction ||
-          s.sourceId !== original.sourceId)
+          s.sourceId !== original.sourceId ||
+          (entry.origin === "Saldo" && (s.memo !== original.memo || s.party !== original.party)))
       )
-        throw Error("Valor, data, sentido e identificação devem coincidir com o extrato.");
-      accept(ctx, s, entry);
+        throw Error("Os dados do movimento devem coincidir com o extrato.");
+      accept(ctx, s, entry, linkedFiles);
+      if (linkedFiles) entry.linkedFiles = linkedFiles;
       entry.status = "Confirmada";
       entry.suggestion = s;
       entry.decided = ctx.now;

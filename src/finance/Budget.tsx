@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { brl, day } from "../domain/common.ts";
 import type { ModuleProps } from "../domain/types.ts";
+import { CostReview } from "../intelligence/CostReview.tsx";
 import { costs, phases } from "../planning/model.ts";
 import { Badge, Empty, Field, Modal } from "../ui/common.tsx";
 import { expenses, summary } from "./accounting.ts";
@@ -333,6 +334,7 @@ export function Budget(props: ModuleProps) {
           hint={`Reembolsos à parte · ${brl(quote.pass)}`}
         />
       </div>
+      <CostReview {...props} />
       {pending && (
         <div className="card row">
           <div>

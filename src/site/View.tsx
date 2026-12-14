@@ -1,7 +1,10 @@
 import { Camera, ClipboardCheck, Eye, FileText, LockKeyhole, Plus, Upload } from "lucide-react";
 import { useState } from "react";
+import { FileInfo, FileReview, useFileModel } from "../automation/FileReview.tsx";
+import { Queue } from "../automation/Rules.tsx";
 import { day } from "../domain/common.ts";
 import type { ModuleProps, Project } from "../domain/types.ts";
+import { DiaryDraft, Followups } from "../intelligence/Operations.tsx";
 import { phases, tasks } from "../planning/model.ts";
 import type { State } from "../ui/api.ts";
 import { Badge, Empty, Field, Modal } from "../ui/common.tsx";
@@ -241,6 +244,23 @@ export function View(props: Props) {
   const [kind, show] = useState<Action>(),
     [id, select] = useState("");
   const shared = shareable(p);
+  const model = useFileModel();
+  const [search, find] = useState("");
+  const visible = p.files.filter((f) =>
+    [
+      f.name,
+      f.day,
+      f.intake?.description,
+      f.intake?.category,
+      f.intake?.party,
+      ...(f.intake?.authors ?? []),
+      p.planning.materials.find((m) => m.id === f.intake?.linked)?.name,
+      p.planning.tasks.find((t) => t.id === f.intake?.linked)?.name,
+    ]
+      .join(" ")
+      .toLocaleLowerCase("pt-BR")
+      .includes(search.trim().toLocaleLowerCase("pt-BR")),
+  );
   const names = phases(p);
   const open = s.issues.filter((a) => !a.resolved).length;
   const unfinished = tasks(p).filter((t) => t.progress < 100).length;
@@ -268,6 +288,7 @@ export function View(props: Props) {
   if (page === "reports") return <Preview {...props} />;
   return (
     <div className="stack site-view">
+      {page === "handover" && <Followups {...props} />}
       {kind && <Entry kind={kind} props={props} id={id} close={() => show(undefined)} />}
       {page === "documents" ? (
         <>
@@ -281,10 +302,24 @@ export function View(props: Props) {
             <Uploads upload={upload} />
             <p className="muted">Somente anexos publicados no diário ou em garantias aparecem na área do cliente.</p>
           </section>
+          <Queue {...props} demo={props.state.demo} />
+          <FileReview {...props} model={model} />
+          {!!p.files.length && (
+            <Field label="Buscar arquivos">
+              <input
+                type="search"
+                placeholder="Nome, categoria, fornecedor, descrição ou data"
+                value={search}
+                onChange={(e) => find(e.target.value)}
+              />
+            </Field>
+          )}
+          {!!p.files.length && !visible.length && <p>Nenhum arquivo encontrado.</p>}
           <div className="grid3">
-            {p.files.map((f) => (
+            {visible.map((f) => (
               <div className="card stack" key={f.id}>
                 <Attachments p={p} files={[f.id]} />
+                <FileInfo {...props} file={f} model={model} />
                 <div className="row">
                   <small>
                     {day(f.day)} · {Math.ceil(f.size / 1024)} KB
@@ -307,6 +342,7 @@ export function View(props: Props) {
             </div>
             {add("note")}
           </div>
+          <DiaryDraft {...props} />
           {!s.notes.length && <Empty title="O diário está vazio" />}
           {s.notes
             .toReversed()

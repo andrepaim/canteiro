@@ -16,6 +16,12 @@ export const labels = {
   change: "Aditivo",
   delivery: "Recebimento de material",
   payment: "Conciliação",
+  return: "Devolução",
+  quote: "Cotação",
+  work: "Apontamento",
+  diary: "Diário privado",
+  warranty: "Garantia",
+  followup: "Acompanhamento",
 };
 export function describeSuggestion(p: Project, s: Suggestion) {
   switch (s.kind) {
@@ -25,8 +31,38 @@ export function describeSuggestion(p: Project, s: Suggestion) {
       return `${tasks(p).find((t) => t.id === s.taskId)?.name ?? "Escolha a tarefa"} · ${s.progress}%`;
     case "delay":
       return `${tasks(p).find((t) => t.id === s.taskId)?.name ?? "Escolha a tarefa"} até ${day(s.end)}`;
-    case "delivery":
-      return `${materials(p).find((m) => m.id === s.materialId)?.name ?? "Escolha o pedido"} · ${day(s.day)}`;
+    case "return":
+    case "delivery": {
+      const material = materials(p).find((m) => m.id === s.materialId);
+      return [
+        material?.name ?? "Escolha o pedido",
+        s.quantity == null ? "Quantidade a conferir" : `${s.quantity} ${material?.unit ?? ""}`,
+        day(s.day),
+      ].join(" · ");
+    }
+    case "quote": {
+      const material = materials(p).find((m) => m.id === s.materialId);
+      const quote = material?.quotes.find((q) => q.id === s.quoteId);
+      const vendor = p.planning.suppliers.find((v) => v.id === quote?.supplierId);
+      return [
+        material?.name ?? "Escolha o material",
+        vendor?.name,
+        brl(s.unitCost) + "/" + (material?.unit ?? "un"),
+        day(s.expected),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }
+    case "work": {
+      const worker = p.planning.workers.find((w) => w.id === s.workerId);
+      return [worker?.name ?? "Escolha o profissional", `${s.quantity} ${worker?.unit ?? ""}`, day(s.day)].join(" · ");
+    }
+    case "diary":
+      return day(s.day) + " · " + s.text.slice(0, 100);
+    case "warranty":
+      return s.title + " · até " + day(s.until);
+    case "followup":
+      return s.category + " · " + s.title;
     case "worker":
       return `${s.name} · ${brl(s.dailyRate)}/dia`;
     case "material":
@@ -48,16 +84,44 @@ function bestName(rows: { id: string; name: string }[], text: string) {
   return list[0]?.n && list[0].n !== list[1]?.n ? list[0].id : "";
 }
 
+function movementQuantity(text: string, unit: string) {
+  const match = text.match(
+    /(?:chegou|chegaram|recebemos|recebi|devolvi|devolvemos|entregue[s]?)\s+(\d+(?:,\d{1,3})?)(?:\s+de\s+\d+)?\s+([\p{L}²³0-9]+)/u,
+  );
+  if (!match) return null;
+  const simple = (name: string) =>
+    normalized(name)
+      .replace(/s$/, "")
+      .replace(/^cx$/, "caixa")
+      .replace(/^unidade$/, "un")
+      .replace("m2", "m²");
+  const q = Number(match[1].replace(",", "."));
+  return q > 0 && q <= 1000000 && simple(match[2]) === simple(unit) ? q : null;
+}
+
 export function fromMessage(p: Project, e: Evidence): Candidate {
   const text = normalized(e.text);
   const pending = tasks(p).filter((t) => t.progress < 100);
   const taskId = bestName(pending, text);
   const materialId = bestName(materials(p), text);
   const title = e.text.slice(0, 150);
+  const routine: Suggestion = {
+    kind: "followup",
+    title,
+    detail: e.text.slice(0, 1000),
+    category: /decisao|aprovar|aprovacao|autorizar|escolher/.test(text) ? "Decisão" : "Providência",
+    owner: "",
+    due: "",
+  };
+  const material = materials(p).find((m) => m.id === materialId);
+  const worker = p.planning.workers.find((w) => normalized(w.name) === normalized(e.author));
+  const hours = text.match(/\btrabalhei\s+(\d+(?:,\d{1,3})?)\s*(horas?|h|diarias?|dias?)\b/);
+  const followup =
+    /\b(cotar|cotacao|orcamento|acompanhar|aprovacao|aguardando|alvara|confirmar|consultar|providenciar)\b/.test(text);
   if (/\b(nao|nunca|cancelado|cancelar)\b/.test(text)) {
     const uncertain = candidateSchema.safeParse({
       ...e,
-      suggestion: { kind: "issue", title, detail: e.text.slice(0, 1000) },
+      suggestion: followup ? routine : { kind: "issue", title, detail: e.text.slice(0, 1000) },
     });
     if (!uncertain.success) throw Error("Confira a data e o texto da mensagem.");
     return uncertain.data;
@@ -74,11 +138,23 @@ export function fromMessage(p: Project, e: Evidence): Candidate {
   const delay = Number(text.match(/(\d+)\s*dias?/)?.[1] ?? 0);
   const percent = text.match(/\b(\d{1,3})\s*%/)?.[1];
   let suggestion: Suggestion = { kind: "issue", title, detail: e.text.slice(0, 1000) };
-  if (/adicional|extra\b|incluir|aditivo|acrescent/.test(text))
+  if (/adicional|extra\b|incluir|aditivo|acrescent/.test(text) && !hours && !followup)
     suggestion = { kind: "change", title, price: value, cost: 0, days: Math.min(delay, 3650) };
-  else if (/chegou|recebemos|entregue|recebi /.test(text) && materialId)
-    suggestion = { kind: "delivery", materialId, day: e.day };
-  else if (taskId && /adiar|adiou|atras|prorroga|posterg/.test(text)) {
+  else if (material?.order && /chegou|chegaram|recebemos|entregue|recebi |devolvi|devolvemos/.test(text)) {
+    const quantity = movementQuantity(text, material.unit);
+    if (/devolvi|devolvemos/.test(text))
+      suggestion = quantity ? { kind: "return", materialId, day: e.day, quantity } : routine;
+    else suggestion = { kind: "delivery", materialId, day: e.day, quantity };
+  } else if (followup) suggestion = routine;
+  else if (hours && worker) {
+    const quantity = Number(hours[1].replace(",", "."));
+    suggestion =
+      quantity > 0 &&
+      ((worker.basis === "Hora" && hours[2].startsWith("h") && quantity <= 24) ||
+        (worker.basis === "Diária" && hours[2].startsWith("d") && quantity <= 1))
+        ? { kind: "work", workerId: worker.id, day: e.day, quantity, note: e.text.slice(0, 300) }
+        : routine;
+  } else if (taskId && /adiar|adiou|atras|prorroga|posterg/.test(text)) {
     const end = pending.find((t) => t.id === taskId)?.end ?? e.day;
     suggestion = { kind: "delay", taskId, end: shift(end, Math.min(delay || 1, 3650)) };
   } else if (taskId && (percent || /finaliz|conclu|terminei|pronto/.test(text)))
@@ -170,7 +246,9 @@ export function examples(p: Project, today: string): Candidate[] {
     "Incluir um ponto de luz extra por R$ 280,00, mais 1 dia.",
     "Minha diária é de R$ 310,00.",
     ...(task ? [`${task.name} avançou para 75%.`, `${task.name} vai atrasar 2 dias.`] : []),
-    ...(material ? [`${material.name} chegou hoje.`] : []),
+    ...(material
+      ? [`Recebemos ${String(material.quantity).replace(".", ",")} ${material.unit} de ${material.name} hoje.`]
+      : []),
   ];
   return [
     ...lines.map((text, i) =>

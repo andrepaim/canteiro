@@ -18,12 +18,15 @@ import {
   Wallet,
 } from "lucide-react";
 import { useState } from "react";
+import { Unassigned } from "../automation/Rules.tsx";
 import { PersonLink } from "../connections/Directory.tsx";
 import { brl, day, distance, money } from "../domain/common.ts";
 import type { Alert, ModuleProps, Project, Send } from "../domain/types.ts";
 import { alerts } from "../domain/workspace.ts";
 import { cashflow } from "../finance/insights.ts";
 import { forecast, summary } from "../finance/model.ts";
+import { Briefing } from "../intelligence/Briefing.tsx";
+import { Enquiry } from "../intelligence/Enquiry.tsx";
 import { phases, progress, tasks } from "../planning/model.ts";
 import type { State } from "./api.ts";
 import { Badge, Empty, Field } from "./common.tsx";
@@ -176,6 +179,7 @@ export function Dashboard(props: ModuleProps & { edit: () => void }) {
           <progress max={100} value={Math.max(0, value.margin)} aria-label="Margem prevista" />
         </button>
       </div>
+      <Briefing key={p.id} {...props} />
       <div className="summary-grid">
         <section className="card phases">
           <div className="row">
@@ -272,7 +276,7 @@ export function Dashboard(props: ModuleProps & { edit: () => void }) {
     </div>
   );
 }
-export function Portfolio({ state, go, create }: { state: State; go: Go; create: () => void }) {
+export function Portfolio({ state, go, create, send }: { state: State; go: Go; create: () => void; send: Send }) {
   const { workspace: w, today } = state,
     f = cashflow(w, today);
   return (
@@ -284,13 +288,17 @@ export function Portfolio({ state, go, create }: { state: State; go: Go; create:
             {w.business} · {day(today)}
           </p>
         </div>
-        {w.projects.length > 0 && (
-          <button className="btn primary" onClick={create}>
-            <Plus />
-            Nova obra
-          </button>
-        )}
+        <div className="actions">
+          <Enquiry send={send} today={today} workspace={w} go={go} />
+          {w.projects.length > 0 && (
+            <button className="btn primary" onClick={create}>
+              <Plus />
+              Nova obra
+            </button>
+          )}
+        </div>
       </div>
+      <Unassigned workspace={w} go={go} />
       {!w.projects.length ? (
         <div className="card welcome">
           <h2>Comece pela sua primeira obra</h2>

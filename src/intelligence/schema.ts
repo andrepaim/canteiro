@@ -33,11 +33,42 @@ export const briefingSchema = draftSchema.extend({
   method: z.enum(["Regras locais", "OpenAI"]),
   validated: z.literal(true),
 });
+const dateOrEmpty = z.union([isoDate, z.literal("")]);
+export const followupSchema = z.strictObject({
+  kind: z.literal("followup"),
+  category: z.enum(["Providência", "Decisão", "Informação"]),
+  title: label,
+  detail: z.string().trim().min(1).max(1000),
+  owner: z.string().trim().max(180),
+  due: dateOrEmpty,
+});
 export const fieldProposals = [
   z.strictObject({ kind: z.literal("progress"), taskId: label, progress: z.number().int().min(0).max(100) }),
   material.extend({ kind: z.literal("material") }),
   z.strictObject({ kind: z.literal("delay"), taskId: label, end: isoDate }),
-  z.strictObject({ kind: z.literal("delivery"), materialId: label, day: isoDate }),
+  z.strictObject({
+    kind: z.literal("delivery"),
+    materialId: label,
+    day: isoDate,
+    quantity: material.shape.quantity.nullable(),
+  }),
+  z.strictObject({ kind: z.literal("return"), materialId: label, day: isoDate, quantity: material.shape.quantity }),
+  z.strictObject({ kind: z.literal("quote"), materialId: label, quoteId: label, unitCost: cents, expected: isoDate }),
+  z.strictObject({
+    kind: z.literal("work"),
+    workerId: label,
+    day: isoDate,
+    quantity: material.shape.quantity,
+    note: z.string().trim().max(300),
+  }),
+  z.strictObject({
+    kind: z.literal("diary"),
+    day: isoDate,
+    text: z.string().trim().min(1).max(4000),
+    next: z.string().trim().max(2000),
+  }),
+  z.strictObject({ kind: z.literal("warranty"), title: label, provider: label, until: isoDate, reminder: dateOrEmpty }),
+  followupSchema,
   worker.extend({ kind: z.literal("worker") }),
   z.strictObject({ kind: z.literal("issue"), title: label, detail: z.string().trim().min(1).max(1000) }),
   z.strictObject({
@@ -63,6 +94,8 @@ export const suggestionSchema = z.discriminatedUnion("kind", [
 ]);
 export const sourceSchema = z.strictObject({
   thread: label,
+  fileName: label.optional(),
+  mime: label.optional(),
   at: z.iso.datetime(),
   reply: label.optional(),
   owner: z.boolean(),
@@ -84,7 +117,11 @@ export const candidateSchema = z.strictObject({
 });
 export type Candidate = z.infer<typeof candidateSchema>;
 export const batchSchema = z.strictObject({ items: z.array(candidateSchema).min(1).max(100) });
-export const reviewSchema = z.strictObject({ id: label, suggestion: suggestionSchema });
+export const reviewSchema = z.strictObject({
+  id: label,
+  suggestion: suggestionSchema,
+  linkedFiles: z.array(label).max(20).optional(),
+});
 export const decisionSchema = z.strictObject({ id: label });
 
 const messageSchema = candidateSchema

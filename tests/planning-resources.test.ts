@@ -64,10 +64,12 @@ describe("compras e estoque por lote", () => {
     record("Devolução", 0.4);
     expect(costs(p)[0]).toMatchObject({ actual: 31450, committed: 92225 });
     expect(inventory(m)).toEqual({ delivered: 4.1, used: 1.2, returned: 0.4, remaining: 7.15, available: 2.5 });
-    suggest(ctx, { kind: "delivery", materialId, day: ctx.today });
+    suggest(ctx, { kind: "delivery", materialId, day: ctx.today, quantity: 7.15 });
     expect(inventory(m).remaining).toBe(0);
     expect(summary(p)).toMatchObject({ payable: 92225, actual: 92225 });
-    expect(() => suggest(ctx, { kind: "delivery", materialId, day: ctx.today })).toThrow(/já entregue/);
+    expect(() => suggest(ctx, { kind: "delivery", materialId, day: ctx.today, quantity: 11.25 })).toThrow(
+      /já entregue/,
+    );
     expect(targets(p).filter((t) => t.direction === "out")).toHaveLength(1);
   });
 
@@ -109,7 +111,7 @@ describe("compras e estoque por lote", () => {
     ctx.today = shift(ctx.today, 1);
     expect(check()).toBe(true);
     p.status = "Entregue";
-    suggest(ctx, { kind: "delivery", day: ctx.today, materialId });
+    suggest(ctx, { kind: "delivery", day: ctx.today, materialId, quantity: 11.25 });
     p.status = "Em andamento";
     expect(check()).toBe(false);
     expect(() => apply(ctx, "plan.order.reschedule", { materialId, expected: ctx.today })).toThrow();
@@ -135,7 +137,7 @@ describe("compras e estoque por lote", () => {
 
   it("mantém crédito visível quando há devolução depois de pagar", () => {
     const { ctx, materialId, p } = order();
-    suggest(ctx, { kind: "delivery", materialId, day: ctx.today });
+    suggest(ctx, { kind: "delivery", materialId, day: ctx.today, quantity: 11.25 });
     financial(ctx, "finance.payment", {
       targetId: `cost:${materialId}`,
       direction: "out",

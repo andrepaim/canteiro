@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { AutomationDefaults, Queue, Related, SourceRules } from "../automation/Rules.tsx";
 import { shift } from "../domain/common.ts";
 import type { ModuleProps, Page, Project, Send } from "../domain/types.ts";
 import { pending } from "../intelligence/model.ts";
@@ -261,10 +262,21 @@ export function Owner({
               Integrações e contas
             </button>
           </div>
-          {page === "connections" ? <Connections {...props} /> : <Settings state={state} send={send} />}
+          {page === "connections" ? (
+            <>
+              <Connections {...props} />
+              {p && !demo && <SourceRules {...props} />}
+            </>
+          ) : (
+            <>
+              <Settings state={state} send={send} />
+              <AutomationDefaults workspace={w} send={send} />
+            </>
+          )}
         </div>
       );
-    if (page === "portfolio" || !p) return <Portfolio state={state} go={go} create={() => editing("new")} />;
+    if (page === "portfolio" || !p)
+      return <Portfolio send={send} state={state} go={go} create={() => editing("new")} />;
     if (page === "summary") return <Dashboard {...props} edit={() => editing(p.id)} />;
     if (["team", "materials", "plan", "schedule"].includes(page)) return <Plan {...props} />;
     if (["budget", "changes", "finance", "history"].includes(page)) return <Finance {...props} />;
@@ -351,7 +363,11 @@ export function Owner({
           </div>
         </header>
         <main key={page + p?.id}>
-          <Suspense fallback={<p>Abrindo…</p>}>{content()}</Suspense>
+          <Suspense fallback={<p>Abrindo…</p>}>
+            {p && <Related {...props} />}
+            {content()}
+            {p && (page === "inbox" || page === "summary") && <Queue {...props} demo={demo} refresh={refresh} />}
+          </Suspense>
         </main>
         {p && (
           <nav className="mobile-nav" aria-label="Atalhos">

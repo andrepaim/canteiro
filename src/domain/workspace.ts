@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { applyAutomation, clearReviewed, defaultsSchema, moveTransaction } from "../automation/model.ts";
 import { bind } from "../connections/model.ts";
 import * as finance from "../finance/model.ts";
 import * as intelligence from "../intelligence/model.ts";
@@ -92,6 +93,10 @@ export function applyOwner(
   data: unknown,
   clock: Pick<Context, "id" | "today" | "now">,
 ): string {
+  if (type === "automation.defaults") {
+    workspace.defaults = defaultsSchema.parse(data);
+    return projectId;
+  }
   if (type === "workspace.edit") {
     const input = z.object({ business: label, opening: cents }).parse(data);
     if (workspace.business !== input.business) for (const p of workspace.projects) withdrawQuote(p);
@@ -120,8 +125,11 @@ export function applyOwner(
     if (type === "site.handover" && planning.tasks(project).some((t) => t.progress < 100))
       throw Error("Conclua todas as tarefas antes da entrega.");
     site.apply(ctx, type, data);
-  } else if (type.startsWith("connection.")) bind(project, type, data);
+  } else if (type === "automation.move") moveTransaction(workspace, project, data);
+  else if (type.startsWith("automation.")) applyAutomation(project, type, data);
+  else if (type.startsWith("connection.")) bind(project, type, data);
   else if (type.startsWith("ai.")) intelligence.apply(ctx, type, data);
   else throw Error("Comando desconhecido.");
+  if (type === "ai.import" || type === "ai.triage") clearReviewed(workspace, project);
   return project.id;
 }

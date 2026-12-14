@@ -35,7 +35,7 @@ const serviceError = "Falha ao consultar a OpenAI. Confira a conexão, a chave, 
 const prompts = {
   plan: "Proponha um plano executável com etapas, tarefas, materiais e profissionais por função. Declare hipóteses e dúvidas. Identifique preços estimados sem cotação. Não assuma obrigação contratual.",
   field:
-    "Extraia uma sugestão verificável, cite o trecho ou descreva a evidência na imagem. Não invente identificadores, fatos ou valores ausentes. Use uma ocorrência para descrever ambiguidades. Nunca registre pagamentos.",
+    "Extraia uma sugestão verificável, cite o trecho ou descreva a evidência na imagem. Não invente identificadores, fatos ou valores ausentes. Use followup para providências e decisões pendentes, issue somente para defeitos reais. Em delivery, quantity é a quantidade explicitamente recebida ou null. Use quote e work apenas com IDs fornecidos e dados explícitos. Em warranty, só use datas documentadas, reminder pode ficar vazio. Nunca registre pagamentos.",
   ask: "Responda somente a partir dos registros fornecidos, em reais para o leitor. Aponte quais registros sustentam a resposta. Diga quando os dados forem insuficientes. Não afirme ter feito alterações.",
   transcribe: "Transcreva literalmente em português brasileiro. Não interprete o pedido.",
 };
@@ -77,6 +77,22 @@ export async function askModel(
   const context =
     mode === "field" || mode === "ask"
       ? {
+          ...(mode === "field"
+            ? {
+                workers: p.planning.workers
+                  .slice(0, 80)
+                  .map(({ id, name, basis, unit }) => ({ workerId: id, name, basis, unit })),
+                quotes: p.planning.materials
+                  .flatMap((m) =>
+                    m.quotes.map((q) => ({
+                      materialId: m.id,
+                      quoteId: q.id,
+                      supplier: p.planning.suppliers.find((s) => s.id === q.supplierId)?.name,
+                    })),
+                  )
+                  .slice(0, 80),
+              }
+            : {}),
           tasks: tasks(p)
             .slice(0, 100)
             .map(({ id, name, progress, start, end }) => ({ id, name, progress, start, end })),

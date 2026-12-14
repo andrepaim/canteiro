@@ -1,11 +1,52 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { brl, day } from "../domain/common.ts";
-import type { ModuleProps } from "../domain/types.ts";
+import type { ModuleProps, Project } from "../domain/types.ts";
 import { Badge, Empty, Field } from "../ui/common.tsx";
 import { baseline, type Change, quoteTotals, scope } from "./contracts.ts";
+import { changeImpact } from "./insights.ts";
 import { Attachment, Cash, Evidence, Form, Proof, readMoney, Stat } from "./Shared.tsx";
 
+function Impact({ project: p, change: c }: { project: Project; change: Change }) {
+  const { currentPrice, proposedPrice, proposedEnd, lines, previous, questions } = changeImpact(p, c);
+  return (
+    <div className="fin-hint stack">
+      <div>
+        <h3>Se a versão {c.version} for aprovada</h3>
+        <p>
+          Contrato de {brl(currentPrice)} para {brl(proposedPrice)} · término de {day(p.end)} para {day(proposedEnd)}.
+        </p>
+        <small>O cronograma das tarefas continua sujeito à revisão da equipe.</small>
+      </div>
+      {previous && (
+        <p>
+          Diferença para a versão {previous.version} · {brl(c.price - previous.price)} no adicional,{" "}
+          {brl(c.cost - previous.cost)} no custo e {c.days - previous.days} dias no prazo.
+        </p>
+      )}
+      {lines.length > 0 && (
+        <div>
+          <strong>Itens com descrição semelhante na proposta original</strong>
+          {lines.map((l) => (
+            <p key={l.id}>
+              {l.name} · {l.quantity} {l.unit}
+            </p>
+          ))}
+        </div>
+      )}
+      {questions.length > 0 && (
+        <div>
+          <strong>Confirmar antes de prosseguir</strong>
+          <ul>
+            {questions.map((q) => (
+              <li key={q}>{q}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 type Edit = { mode: "edit"; item?: Change } | { mode: "publish" | "yes" | "no"; item: Change };
 export function Changes(props: ModuleProps) {
   const { project: p, send, go } = props;
@@ -81,6 +122,7 @@ export function Changes(props: ModuleProps) {
                 <strong>+{c.days} dias</strong>
               </div>
             </div>
+            {(c.status === "Rascunho" || c.status === "Aguardando") && <Impact project={p} change={c} />}
             {(c.evidence || c.fileId) && (
               <div>
                 <p className="muted">Referência interna · {c.evidence}</p>

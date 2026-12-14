@@ -1,0 +1,80 @@
+.auto-panel {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  margin-block: 10px;
+}
+.auto-panel h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.auto-panel summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: 14px;
+}
+.auto-panel details[open] > summary,
+details.auto-panel[open] > summary {
+  margin-bottom: 14px;
+}
+.auto-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.5;
+  font-size: 14px;
+  cursor: pointer;
+}
+.auto-check input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 2px;
+  accent-color: var(--green);
+}
+.auto-panel .row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.auto-panel button {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  min-height: 34px;
+}
+.auto-panel select,
+.auto-panel input,
+.auto-panel audio {
+  max-width: 100%;
+}
+.auto-panel .file-preview {
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 12px;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.auto-panel .file-preview img {
+  max-width: 100%;
+  max-height: 270px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.auto-panel .file-preview img:hover {
+  opacity: 0.9;
+}
+.auto-panel .file-preview .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.auto-panel .actions a {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .auto-panel .file-preview .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auto-panel .file-preview {
+    padding: 10px;
+  }
+}

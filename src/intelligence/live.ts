@@ -80,6 +80,8 @@ export async function read(p: Project, today: string, input: z.infer<typeof peri
           reply: m.quotes ? ref(m.quotes) : undefined,
           owner: m.fromOwner,
           media,
+          fileName: m.attachment?.fileName?.trim().slice(-150) || undefined,
+          mime: m.attachment?.mimeType?.trim().slice(0, 180) || undefined,
           transcript: !!transcript,
           missing,
         },

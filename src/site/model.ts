@@ -152,6 +152,15 @@ export function alerts(p: Project, today: string): Alert[] {
       page: "handover",
       tone: x.due && x.due < today ? "danger" : "warn",
     }));
+  for (const f of p.inbox.followups ?? []) {
+    if (!f.done && f.due && f.due <= today)
+      items.push({
+        title: f.title,
+        detail: [f.category, f.owner, day(f.due)].filter(Boolean).join(" · "),
+        page: "inbox",
+        tone: "warn",
+      });
+  }
   for (const w of p.site.warranties) {
     if (w.reminder && w.reminder <= today && today <= w.until)
       items.push({ title: "Revisão de " + w.title, detail: w.provider, page: "handover", tone: "warn" });

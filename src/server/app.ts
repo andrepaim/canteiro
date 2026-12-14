@@ -12,6 +12,7 @@ import { applyOwner, createWorkspace, getProject } from "../domain/workspace.ts"
 import { clientDecision, clientQuote } from "../finance/model.ts";
 import { register } from "../intelligence/routes.ts";
 import { shareable } from "../site/model.ts";
+import { fileType } from "./fileType.ts";
 import { archive, Refusal } from "./storage.ts";
 
 const key = z.string().uuid();
@@ -22,20 +23,8 @@ const command = z.object({
   type: label,
   data: z.unknown(),
 });
-const digest = (s: string) => createHash("sha256").update(s).digest();
+const digest = (s: string | Buffer) => createHash("sha256").update(s).digest();
 const cookie = (req: FastifyRequest) => req.headers.cookie?.match(/(?:^|;\s*)canteiro=([a-zA-Z0-9_-]+)/)?.[1] ?? "";
-function fileType(bytes: Buffer) {
-  if (bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return "image/png";
-  if (bytes.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex"))) return "image/jpeg";
-  if (bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") return "image/webp";
-  if (bytes.toString("ascii", 0, 5) === "%PDF-") return "application/pdf";
-  if (bytes.toString("ascii", 0, 4) === "OggS") return "audio/ogg";
-  if (bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WAVE") return "audio/wav";
-  if (bytes.toString("ascii", 0, 3) === "ID3" || (bytes[0] === 255 && (bytes[1] & 224) === 224)) return "audio/mpeg";
-  if (bytes.toString("ascii", 4, 8) === "ftyp") return "audio/mp4";
-  if (bytes.subarray(0, 4).equals(Buffer.from("1a45dfa3", "hex"))) return "audio/webm";
-  throw new Refusal("Use uma imagem JPEG, PNG ou WebP, um PDF ou um arquivo de áudio válido.");
-}
 type Options = { file: string; demo: boolean; password: string; origin?: string; dist?: string; clock?: () => number };
 export async function buildApp(options: Options) {
   const { demo, password, origin } = options;
@@ -160,7 +149,7 @@ export async function buildApp(options: Options) {
     run(() =>
       db.change({ revision, id: project, key: randomUUID(), type: "upload", actor: "owner", now: clock().now }, (w) => {
         const p = getProject(w, project);
-        p.files.push({ id, name, mime, size: bytes.length, day: today() });
+        p.files.push({ id, name, mime, size: bytes.length, day: today(), hash: digest(bytes).toString("hex") });
         db.put(project, id, name, mime, bytes);
         return p.id;
       }),
@@ -234,7 +223,7 @@ export async function buildApp(options: Options) {
   });
   const config = settings(options.file);
   app.addHook("onClose", async () => config.close());
-  await register(app, { get: db.read, today, send, readFile, demo, config, local: !origin, owner: cookie });
+  await register(app, { db, time, get: db.read, today, send, readFile, demo, config, local: !origin, owner: cookie });
   if (options.dist && existsSync(options.dist)) await app.register(serveStatic, { root: options.dist });
   return app;
 }

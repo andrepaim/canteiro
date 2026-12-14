@@ -13,21 +13,27 @@ export function Message({ message: m }: { message: MessageEvidence }) {
         {day(m.day)} · {m.author} {m.context && " · " + m.context}
       </small>
       {m.source?.transcript && <Badge tone="info">Transcrição automática</Badge>}
+      {m.source?.fileName && <small>{m.source.fileName}</small>}
       <p>{m.text}</p>
     </div>
   );
 }
 
 type Input = { candidate: Candidate; duplicate: boolean; notice: string; selected: boolean };
-type Review = Pick<Props, "project" | "send" | "options"> & { rows: Input[]; back: () => void; done: () => void };
+type Review = Pick<Props, "project" | "send" | "options"> & {
+  prepared?: Candidate[];
+  rows: Input[];
+  back: () => void;
+  done: () => void;
+};
 
-export function Triage({ project: p, options, send, rows, back, done }: Review) {
+export function Triage({ project: p, options, send, rows, back, done, prepared }: Review) {
   const sources = rows.filter((r, i) => rows.findIndex((s) => s.candidate.ref === r.candidate.ref) === i);
   const [excluded, setExcluded] = useState(() =>
     sources.filter((r) => !r.selected && (!r.duplicate || r.candidate.origin === "Saldo")).map((r) => r.candidate.ref),
   );
   const [consent, allow] = useState(false);
-  const [results, show] = useState<Candidate[]>();
+  const [results, show] = useState<Candidate[] | undefined>(() => (excluded.length ? undefined : prepared));
   const [omit, skip] = useState<string[]>([]);
   const [replace, change] = useState(false);
   const [busy, wait] = useState(false);
@@ -121,8 +127,9 @@ export function Triage({ project: p, options, send, rows, back, done }: Review) 
               <strong>Analisar a conversa com OpenAI</strong>
               <small>
                 A análise agrupa mensagens relacionadas e descarta assuntos sem ação. Envia textos e transcrições,
-                datas, respostas, até 80 tarefas e 80 pedidos. Nomes conhecidos são filtrados, mas o texto pode conter
-                dados pessoais. Gravações ficam no computador.
+                datas, respostas, até 80 tarefas, 80 materiais, 80 cotações e códigos de até 80 profissionais, com
+                unidades e formas de contratação. Nomes conhecidos são filtrados, mas o texto pode conter dados
+                pessoais. Gravações ficam no computador.
               </small>
               {all.length > messages.length && (
                 <small>
@@ -180,9 +187,8 @@ export function Triage({ project: p, options, send, rows, back, done }: Review) 
                       <strong>
                         {labels[c.suggestion.kind]} · {describeSuggestion(p, c.suggestion)}
                       </strong>
-                      {c.suggestion.kind === "issue" && c.suggestion.detail !== c.text && (
-                        <small>{c.suggestion.detail}</small>
-                      )}
+                      {(c.suggestion.kind === "issue" || c.suggestion.kind === "followup") &&
+                        c.suggestion.detail !== c.text && <small>{c.suggestion.detail}</small>}
                       <small>{c.context}</small>
                       {duplicate && <Badge tone="neutral">Já importado</Badge>}
                     </span>
