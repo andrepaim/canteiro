@@ -229,12 +229,15 @@ export function InboxView(props: Props) {
           </button>
         </div>
       </div>
-      {(p.connections?.chats.length || p.connections?.account) && (
+      {(p.connections?.chats.some((c) => c.kind !== "contact") || p.connections?.account) && (
         <section className="card row">
           <div>
             <h3>Fontes da obra</h3>
             <p className="muted">
-              {[...(p.connections?.chats ?? []).map((c) => c.name), p.connections?.account?.name]
+              {[
+                ...(p.connections?.chats ?? []).filter((c) => c.kind !== "contact").map((c) => c.name),
+                p.connections?.account?.name,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>

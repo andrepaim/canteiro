@@ -120,9 +120,25 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
   app.get("/api/ai/whatsapp/status", async () => {
     checkWa();
     const readOnly = whatsappReadOnly();
-    const result = await preflight(runner("wacli", { timeoutMs: 12000 }));
+    const run = runner("wacli", { timeoutMs: 12000 });
+    const result = await preflight(run);
     if (result.ok) return { connected: true, readOnly, syncedAt: result.value.syncedAt };
     const problem = result.refusal.problem;
+    // A fresh installation has no store yet. Session state is independent of archive readiness.
+    if (problem === "unexpected-answer") {
+      const status = await run(["--read-only", "--json", "auth", "status"]);
+      if (status.ok && status.value.exitCode === 0) {
+        try {
+          const session = z
+            .object({ success: z.literal(true), data: z.object({ authenticated: z.boolean() }) })
+            .parse(JSON.parse(status.value.stdout));
+          const connected = session.data.authenticated;
+          return { connected, readOnly, problem: connected ? "archive-unavailable" : "not-signed-in" };
+        } catch {
+          // Keep the original preflight error and never expose CLI output.
+        }
+      }
+    }
     return { connected: false, readOnly, problem };
   });
   app.post("/api/ai/directory", async (req) =>

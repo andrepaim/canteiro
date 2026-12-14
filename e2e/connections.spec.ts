@@ -19,7 +19,9 @@ if(process.argv[1].endsWith("wacli")){
  else if(args.includes("auth")){
  console.error(JSON.stringify({event:"qr_code",data:{code:"synthetic-device-code"}}))
  setTimeout(()=>{fs.writeFileSync(auth,"fixture");reply({authenticated:true})},2100)
- }else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:1,chats:1,last_sync_at:date}})
+ }else if(args.includes("sync")){fs.writeFileSync(__dirname+"/synced","fixture");reply({synced:true,messages_stored:1})}
+ else if(args.includes("doctor")&&!fs.existsSync(__dirname+"/synced"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store_error:"missing archive"})
+ else if(args.includes("doctor"))reply({authenticated:fs.existsSync(auth),session_revoked:false,store:{messages:1,chats:1,last_sync_at:date}})
  else if(args.includes("chats"))reply([{jid:group,kind:"group",name:"Equipe apartamento",last_message_ts:date}])
  else if(args.includes("contacts"))reply([{jid:contact,name:"Sol Cliente"}])
  else if(args.includes("messages")&&args.includes(group))reply({messages:[{ChatJID:group,MsgID:"abc",SenderJID:contact,SenderName:"Apelido",Timestamp:date,FromMe:false,Text:"Paguei R$ 150,00 da entrada.",IsForwarded:false,ReactionToID:"",MediaType:"",MediaCaption:"",Filename:"",MimeType:"",LocalPath:"",Edited:false,Revoked:false,DeletedForMe:false}],page:{has_more:false,next_cursor:null},source:{last_sync_at:date}})
@@ -72,9 +74,13 @@ test("links the device, resolves the actual group sender, selects an account and
     await btn("Configurações").click();
     await btn("Integrações e contas").click();
     await btn("Ativar WhatsApp").click();
+    await expect(page.getByText("Conecte seu telefone")).toBeVisible();
     await btn("Gerar QR Code").click();
     await expect(page.getByAltText(/QR Code/)).toBeVisible();
     await expect(page.getByText("Sessão conectada")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Sincronize o histórico/)).toBeVisible();
+    await btn("Sincronizar agora").click();
+    await expect(page.getByText(/Última sincronização ·/)).toBeVisible();
     await btn("Nova obra").click();
     await page.getByLabel("Nome da obra").fill("Obra de teste");
     await page.getByLabel("Cliente").fill("Sol Teste");

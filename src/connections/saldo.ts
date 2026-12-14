@@ -32,6 +32,7 @@ type Dependencies = {
   set: (key: string, value: string) => void;
 };
 const cliStatus = z.object({
+  missingProfile: z.boolean().optional(),
   accounts: z.number().int().nonnegative(),
   latestSync: z
     .object({
@@ -70,6 +71,14 @@ const report = z.object({
   ),
 });
 const checkedLabels = new Map([
+  ["mode.read_only", "Consulta em modo de leitura"],
+  ["database.access", "Acesso ao perfil local"],
+  ["doctor.remaining", "Outras verificações"],
+  ["pluggy.authentication", "Autenticação na Pluggy"],
+  ["pluggy.consents", "Autorizações bancárias"],
+  ["pluggy.items.fresh", "Atualização das conexões"],
+  ["pluggy.online", "Consulta à Pluggy"],
+  ["pluggy.accounts.complete", "Contas disponíveis"],
   ["config.pluggy", "Credenciais e conexões"],
   ["database.schema", "Versão do perfil"],
   ["database.integrity", "Integridade dos dados"],
@@ -174,7 +183,7 @@ async function run(op: Operation, runner: Runner, access?: Credentials) {
   if (result.code === 0 || (result.code === 4 && (op === "local" || op === "online"))) return result.json;
   // Saldo reports NOT_FOUND (3) for a new profile until the first sync.
   if (op === "status" && result.code === 3)
-    return { accounts: 0, latestSync: null, readOnly: { turnedOnBy: "--read-only" } };
+    return { missingProfile: true, accounts: 0, latestSync: null, readOnly: { turnedOnBy: "--read-only" } };
   if (writing)
     throw new SaldoError(
       result.code === 4
@@ -189,6 +198,7 @@ export async function saldoStatus(deps: Dependencies, runner: Runner = execute) 
   const configured = !!deps.get(key);
   const initial = {
     available: false,
+    missingProfile: false,
     connected: false,
     configured,
     accounts: 0,
@@ -206,6 +216,7 @@ export async function saldoStatus(deps: Dependencies, runner: Runner = execute) 
       ...initial,
       available: true,
       connected: accounts > 0,
+      missingProfile: !!status.data.missingProfile,
       accounts,
       latestSync: latestSync?.status ?? ("never" as const),
       readOnly: initial.readOnly || mode.turnedOnBy === "SALDO_READ_ONLY",

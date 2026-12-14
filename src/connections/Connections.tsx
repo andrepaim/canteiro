@@ -184,7 +184,13 @@ export function Connections(props: ModuleProps) {
     if (!enabled(service)) return "Desativado";
     if (service === "OpenAI") return state?.model ? "Configurado" : "Configurar";
     const data = service === "WhatsApp" ? wa : saldo;
-    return data ? (data.connected ? "Conectado" : "Configurar") : "Verificando…";
+    return data
+      ? service === "WhatsApp" && wa?.problem === "archive-unavailable"
+        ? "Sincronizar"
+        : data.connected
+          ? "Conectado"
+          : "Configurar"
+      : "Verificando…";
   }
   return (
     <div className="stack connect">
@@ -298,18 +304,22 @@ export function Connections(props: ModuleProps) {
                             ? "Sessão conectada"
                             : wa?.problem === "not-installed"
                               ? "wacli não encontrado"
-                              : wa
-                                ? "Verifique a sessão"
-                                : "Verificando sessão…"}
+                              : wa?.problem === "not-signed-in"
+                                ? "Conecte seu telefone"
+                                : wa
+                                  ? "Verifique a sessão"
+                                  : "Verificando sessão…"}
                         </b>
                         <p className="muted">
                           {wa?.syncedAt
                             ? "Última sincronização · " + new Date(wa.syncedAt).toLocaleString("pt-BR")
                             : wa?.problem === "not-installed"
                               ? "Instale o wacli no PATH do servidor e verifique novamente."
-                              : wa?.connected
-                                ? "Ainda sem data de sincronização."
-                                : "Use a conta de trabalho da empresa."}
+                              : wa?.problem === "archive-unavailable"
+                                ? "Sincronize o histórico para liberar as conversas."
+                                : wa?.connected
+                                  ? "Ainda sem data de sincronização."
+                                  : "Use a conta de trabalho da empresa."}
                         </p>
                       </div>
                       <button className="btn small" onClick={reload}>
@@ -408,7 +418,9 @@ export function Connections(props: ModuleProps) {
               </p>
             )}
           </section>
-          {props.project && selected === "WhatsApp" && <Links props={props} enabled={!!demo || !!wa?.connected} />}
+          {props.project && selected === "WhatsApp" && (
+            <Links props={props} enabled={!!demo || (!!wa?.connected && !wa.problem)} />
+          )}
           {props.project &&
             selected === "Saldo" &&
             (demo || (state.Saldo && (saldo?.connected || props.project.connections?.account))) && (

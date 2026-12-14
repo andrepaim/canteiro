@@ -54,7 +54,7 @@ Na [instalação privada](deployment.md), abra **Configurações → Integraçõ
 
 1. Instale o executável `saldo` no PATH do servidor e clique em **Ativar Saldo**. Se o perfil desse usuário já contém os dados necessários, passe direto para a seleção da conta.
 2. Para configurar a conexão, siga **Configurar Pluggy**. Informe Client ID, Client Secret e os Item IDs das conexões autorizadas. Ao atualizar a lista de IDs, inclua todas as conexões desejadas. As credenciais salvas valem para operações iniciadas pelo Canteiro. Remover essas credenciais volta a usar o perfil externo.
-3. **Diagnóstico local** verifica o perfil. **Testar conexão** pede autorização para consultar a Pluggy. **Sincronizar agora** pede confirmação e atualiza o perfil local com uma sincronização incremental de todas as conexões configuradas. O Canteiro não movimenta dinheiro.
+3. **Diagnóstico local** verifica o perfil. **Testar conexão** pede autorização para consultar a Pluggy. Se o perfil ainda não existe, o teste fica disponível após a primeira sincronização. **Sincronizar agora** pede confirmação e atualiza o perfil local com uma sincronização incremental de todas as conexões configuradas. O Canteiro não movimenta dinheiro.
 4. Em **Conta padrão**, confira o nome e o final do identificador. Clique em **Usar nesta obra**. Uma conta pode atender várias obras. Revise quais linhas pertencem à obra aberta.
 
 ### Conferir um período

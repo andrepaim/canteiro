@@ -38,10 +38,30 @@ describe("configuração do Saldo", () => {
     const { get } = await setup(async () => ({ code: 3, json: null }));
     expect((await get("status")).json()).toMatchObject({
       available: true,
+      missingProfile: true,
       connected: false,
       accounts: 0,
       latestSync: "never",
     });
+  });
+  it("explica a falta do perfil sem expor caminhos nos diagnósticos", async () => {
+    const { post } = await setup(async () => ({
+      code: 4,
+      json: {
+        mode: "local",
+        healthy: false,
+        checks: [
+          { id: "database.access", status: "fail", summary: "/privado" },
+          { id: "doctor.remaining", status: "skipped" },
+        ],
+      },
+    }));
+    const response = await post("diagnose", { online: false });
+    expect(response.json().checks).toEqual([
+      { label: "Acesso ao perfil local", status: "fail" },
+      { label: "Outras verificações", status: "skipped" },
+    ]);
+    expect(response.body).not.toContain("/privado");
   });
   it("ignora todas as operações quando desativado", async () => {
     const { get, post, run, state } = await setup(async () => {

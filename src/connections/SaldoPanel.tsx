@@ -81,7 +81,11 @@ export function SaldoPanel({ onChange }: { onChange: () => void }) {
       if (op === "save") {
         await request("ai/saldo/credentials", data);
         setEditing(false);
-        setNotice("Credenciais salvas. Teste a conexão antes de sincronizar.");
+        setNotice(
+          status?.missingProfile
+            ? "Credenciais salvas. Sincronize para criar o perfil local."
+            : "Credenciais salvas. Teste a conexão antes de sincronizar.",
+        );
       }
       if (op === "remove") {
         await request("ai/saldo/remove", { confirm: true });
@@ -122,8 +126,12 @@ export function SaldoPanel({ onChange }: { onChange: () => void }) {
       )}
       {status && !status.connected && (
         <p className="muted">
-          {status.message} Se já usa o Saldo neste servidor, mantenha o perfil existente. Para começar do zero,
-          configure a Pluggy e sincronize.
+          {status.message}{" "}
+          {status.missingProfile
+            ? "O perfil local ainda não existe. Confira o usuário do servidor ou configure a Pluggy e faça a primeira sincronização para liberar o teste de conexão."
+            : status.available && !status.configured
+              ? "Se já usa o Saldo neste servidor, mantenha o perfil existente. Para começar do zero, configure a Pluggy e sincronize."
+              : ""}
         </p>
       )}
       {status?.readOnly && (
@@ -134,11 +142,21 @@ export function SaldoPanel({ onChange }: { onChange: () => void }) {
           <RefreshCw />
           Atualizar perfil local
         </button>
-        <button type="button" className="btn small" disabled={disabled} onClick={() => execute("local")}>
+        <button
+          type="button"
+          className="btn small"
+          disabled={disabled || !status?.available}
+          onClick={() => execute("local")}
+        >
           <Stethoscope />
           Diagnóstico local
         </button>
-        <button type="button" className="btn small" disabled={disabled} onClick={() => setAction("online")}>
+        <button
+          type="button"
+          className="btn small"
+          disabled={disabled || !status?.available || status.missingProfile}
+          onClick={() => setAction("online")}
+        >
           Testar conexão
         </button>
         <button
