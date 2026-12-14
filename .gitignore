@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
+*.sqlite*
+*.db*
+data/
+uploads/
+playwright-report/
+test-results/
+.stryker-tmp/
+reports/
+*.log
+.DS_Store
+*.tsbuildinfo

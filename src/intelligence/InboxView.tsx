@@ -1,0 +1,296 @@
+import { ArrowDownToLine, Check, FileText, Inbox, MessageSquare, Wallet } from "lucide-react";
+import { useState } from "react";
+import { brl, day } from "../domain/common.ts";
+import type { Project, Suggestion } from "../domain/types.ts";
+import { targets } from "../finance/model.ts";
+import { materials, tasks } from "../planning/model.ts";
+import { Badge, Empty, Field, Modal } from "../ui/common.tsx";
+import { Currency, NumberInput, type Props, Text } from "./fields.tsx";
+import { Import } from "./Import.tsx";
+import { describeSuggestion, labels } from "./intake.ts";
+import { type Entry, pending } from "./model.ts";
+
+function Evidence({ entry: e, p }: { entry: Entry; p: Project }) {
+  const file = p.files.find((f) => f.id === e.fileId);
+  return (
+    <div className="ai-evidence">
+      <div className="actions">
+        <strong>{e.origin}</strong>{" "}
+        <small>
+          {e.author} · {day(e.day)}
+        </small>
+      </div>
+      <p>{e.text}</p>
+      {e.context && <small>{e.context}</small>}
+      {file && (
+        <a href={`/api/files/${p.id}/${file.id}`} target="_blank" rel="noreferrer">
+          <FileText size={14} /> {file.name}
+        </a>
+      )}
+      <small>Ref. {e.ref}</small>
+    </div>
+  );
+}
+
+function Edit({ p, s, set, today }: { p: Project; s: Suggestion; set: (s: Suggestion) => void; today: string }) {
+  switch (s.kind) {
+    case "payment": {
+      const list = targets(p).filter((t) => t.direction === s.direction && t.open >= s.amount);
+      return (
+        <>
+          <p className="full">
+            {describeSuggestion(p, s)} em {day(s.day)}. O extrato permanece intacto.
+          </p>
+          <Text title="Contraparte" value={s.party} set={(party) => set({ ...s, party })} />
+          <Text title="Descrição" value={s.memo} set={(memo) => set({ ...s, memo })} />
+          <div className="full">
+            <Field
+              label="Vincular ao financeiro"
+              hint="Se já houver uma baixa manual compatível, o sistema associa o extrato a ela. Confira valor e contraparte."
+            >
+              <select value={s.targetId || ""} onChange={(e) => set({ ...s, targetId: e.target.value || undefined })}>
+                <option value="">{s.direction === "in" ? "Recebimento do cliente" : "Despesa avulsa"}</option>
+                {s.targetId && !list.some((t) => t.id === s.targetId) && (
+                  <option value={s.targetId}>Verificar vínculo anterior</option>
+                )}
+                {list.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} · {t.party} · {brl(t.open)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </>
+      );
+    }
+    case "progress":
+    case "delay":
+      return (
+        <>
+          <Field label="Tarefa">
+            <select required value={s.taskId} onChange={(e) => set({ ...s, taskId: e.target.value })}>
+              <option value="">Selecione</option>
+              {tasks(p).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} · {t.progress}%
+                </option>
+              ))}
+            </select>
+          </Field>
+          {s.kind === "progress" ? (
+            <NumberInput
+              title="Avanço (%)"
+              value={s.progress}
+              min={0}
+              max={100}
+              set={(progress) => set({ ...s, progress })}
+            />
+          ) : (
+            <Field label="Novo término">
+              <input type="date" required value={s.end} onChange={(e) => set({ ...s, end: e.target.value })} />
+            </Field>
+          )}
+        </>
+      );
+    case "delivery":
+      return (
+        <>
+          <Field label="Pedido" hint="Confirma o recebimento de todo o saldo pendente.">
+            <select required value={s.materialId} onChange={(e) => set({ ...s, materialId: e.target.value })}>
+              <option value="">Selecione</option>
+              {materials(p)
+                .filter((m) => m.order)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Recebido em">
+            <input
+              type="date"
+              required
+              max={today}
+              value={s.day}
+              onChange={(e) => set({ ...s, day: e.target.value })}
+            />
+          </Field>
+        </>
+      );
+    case "change":
+      return (
+        <>
+          <p className="full">Cria um aditivo em rascunho para revisão antes de compartilhar.</p>
+          <Text title="Título do aditivo" value={s.title} set={(title) => set({ ...s, title })} />
+          <NumberInput title="Dias adicionais" min={0} value={s.days} set={(days) => set({ ...s, days })} />
+          <Currency title="Custo (R$)" value={s.cost} set={(cost) => set({ ...s, cost })} />
+          <Currency title="Preço (R$)" value={s.price} set={(price) => set({ ...s, price })} />
+        </>
+      );
+    case "worker":
+      return (
+        <>
+          <Text title="Nome do profissional" value={s.name} set={(name) => set({ ...s, name })} />
+          <Currency title="Diária (R$)" value={s.dailyRate} set={(dailyRate) => set({ ...s, dailyRate })} />
+        </>
+      );
+    case "material":
+      return (
+        <>
+          <Text title="Material" value={s.name} set={(name) => set({ ...s, name })} />
+          <Text title="Unidade" max={30} value={s.unit} set={(unit) => set({ ...s, unit })} />
+          <NumberInput
+            title="Quantidade"
+            min={0.001}
+            max={1000000}
+            step={0.001}
+            value={s.quantity}
+            set={(quantity) => set({ ...s, quantity })}
+          />
+          <Currency title="Custo unitário (R$)" value={s.unitCost} set={(unitCost) => set({ ...s, unitCost })} />
+        </>
+      );
+    case "issue":
+      return (
+        <div className="full stack">
+          <Text title="Título da ocorrência" value={s.title} set={(title) => set({ ...s, title })} />
+          <Field label="Detalhes">
+            <textarea
+              required
+              maxLength={1000}
+              value={s.detail}
+              onChange={(e) => set({ ...s, detail: e.target.value })}
+            />
+          </Field>
+        </div>
+      );
+  }
+}
+
+function Review({ entry, close, project, send, today }: Props & { entry: Entry; close: () => void }) {
+  const [s, set] = useState(entry.suggestion);
+  const [busy, wait] = useState(false);
+  async function decide(confirm: boolean) {
+    wait(true);
+    if (await send(confirm ? "ai.confirm" : "ai.reject", { id: entry.id, ...(confirm ? { suggestion: s } : {}) }))
+      close();
+    wait(false);
+  }
+  return (
+    <Modal title={`Revisar • ${labels[s.kind]}`} close={close}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void decide(true);
+        }}
+      >
+        <Evidence p={project} entry={entry} />
+        <div className="form-grid">
+          <Edit p={project} today={today} s={s} set={set} />
+        </div>
+        <div className="row">
+          <button className="btn danger" type="button" disabled={busy} onClick={() => decide(false)}>
+            Recusar
+          </button>
+          <button className="btn primary" disabled={busy} type="submit">
+            <Check /> Confirmar sugestão
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function InboxView(props: Props) {
+  const { project: p } = props;
+  const [modal, open] = useState("");
+  const [history, set] = useState(false);
+  const selected = p.inbox.entries.find((e) => e.id === modal && e.status === "Pendente");
+  const entries = p.inbox.entries.filter((e) => (e.status !== "Pendente") === history);
+  function close() {
+    open("");
+  }
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <div>
+          <h1>Caixa de entrada</h1>
+          <p>Confira mensagens, registros de campo e movimentos bancários antes de aplicá-los.</p>
+        </div>
+        <button className="btn primary" type="button" onClick={() => open("import")}>
+          <ArrowDownToLine /> Importar
+        </button>
+      </div>
+      <div className="tabs">
+        <button type="button" className={history ? "" : "active"} onClick={() => set(false)}>
+          Pendentes ({pending(p)})
+        </button>
+        <button type="button" className={history ? "active" : ""} onClick={() => set(true)}>
+          Histórico
+        </button>
+      </div>
+      <div className="card">
+        {!entries.length && (
+          <Empty
+            title={history ? "Nenhuma decisão registrada" : "Tudo revisado"}
+            detail={
+              history ? "Suas decisões aparecerão aqui." : "Importe uma conversa, um extrato ou teste com exemplos."
+            }
+          />
+        )}
+        {entries.map((e) => {
+          const Icon = e.suggestion.kind === "payment" ? Wallet : e.origin === "Campo" ? Inbox : MessageSquare;
+          return (
+            <article className="list-row ai-entry" key={e.id}>
+              <span className="ai-icon">
+                <Icon size={20} />
+              </span>
+              <div>
+                <div className="actions">
+                  <Badge tone={history ? (e.status === "Confirmada" ? "good" : "neutral") : "info"}>
+                    {history ? e.status : labels[e.suggestion.kind]}
+                  </Badge>
+                  <small>
+                    {e.origin} · {day(e.day)} · {e.author}
+                  </small>
+                </div>
+                <h3>{describeSuggestion(p, e.suggestion)}</h3>
+                {history ? (
+                  <details>
+                    <summary>Ver evidência e decisão</summary>
+                    <Evidence entry={e} p={p} />
+                    <small>
+                      Sugestão original • {describeSuggestion(p, e.original)} ·{" "}
+                      {e.decided && new Date(e.decided).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                    </small>
+                  </details>
+                ) : (
+                  <p className="muted">{e.text.slice(0, 160)}</p>
+                )}
+              </div>
+              {!history && (
+                <button type="button" className="btn small" onClick={() => open(e.id)}>
+                  Revisar
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {modal === "import" && (
+        <Import
+          {...props}
+          close={close}
+          onDone={() => {
+            set(false);
+            close();
+          }}
+        />
+      )}
+      {selected && <Review {...props} entry={selected} close={close} />}
+    </div>
+  );
+}

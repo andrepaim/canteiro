@@ -1,0 +1,90 @@
+.site-view p,
+.client-report p {
+  white-space: pre-wrap;
+}
+.site-file {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  max-width: 230px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.site-file img {
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.uploader {
+  gap: 7px;
+}
+.uploader label:focus-within {
+  outline: 3px solid var(--orange);
+}
+.file-picker {
+  display: grid;
+  gap: 8px;
+  max-height: 160px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.site-view .list-row,
+.client-report .list-row {
+  flex-wrap: wrap;
+}
+.site-view .list-row > div:first-child,
+.client-report .list-row > div:first-child {
+  flex: 1;
+  min-width: min(240px, 100%);
+}
+.site-view .row {
+  flex-wrap: wrap;
+}
+.guest {
+  max-width: 910px;
+  margin: auto;
+  padding: 28px 18px 60px;
+}
+.guest h1 {
+  display: flex;
+  gap: 9px;
+  font-size: 24px;
+  align-items: center;
+}
+.report-note {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 7px;
+}
+.report-note:last-child {
+  border: 0;
+}
+.report-title {
+  font-size: 25px;
+  margin: 6px 0;
+}
+.client-report progress {
+  width: 100px;
+}
+.client-report .row {
+  flex-wrap: wrap;
+}
+@media print {
+  .client-report .card {
+    break-inside: auto;
+  }
+  .client-report .list-row,
+  .report-note {
+    break-inside: avoid;
+  }
+  .client-report h2 {
+    break-after: avoid;
+  }
+  .guest {
+    padding: 0;
+  }
+}

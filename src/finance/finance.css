@@ -1,0 +1,228 @@
+.fin {
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+:where(.fin .card h2) + p,
+:where(.fin .card h3) + p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.fin-due small,
+.fin td small,
+.fin-file {
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.fin td {
+  white-space: nowrap;
+}
+.fin td:where(:first-child) {
+  white-space: normal;
+  min-width: 170px;
+}
+.fin .actions {
+  align-items: center;
+}
+.fin .row,
+.fin .list-row {
+  flex-wrap: wrap;
+}
+.fin details {
+  font-size: 12px;
+  max-width: 420px;
+}
+.fin summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 3px 0;
+}
+.fin-hint,
+.fin-metrics {
+  padding: 15px 18px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.fin-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.fin-metrics strong {
+  display: block;
+  font-family: var(--title);
+  font-size: 17px;
+  margin-top: 2px;
+  letter-spacing: -0.025em;
+}
+.fin-due {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) auto;
+  gap: 14px;
+}
+.fin-due h3 {
+  margin-top: 5px;
+}
+.fin-account {
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+}
+.fin-account progress {
+  border: 0;
+  height: 4px;
+  display: block;
+  appearance: none;
+  width: 100%;
+  background: #edf1f3;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.fin-account progress::-webkit-progress-bar {
+  background: #edf1f3;
+}
+.fin-account progress::-webkit-progress-value {
+  background: var(--green);
+}
+.fin-chart svg {
+  display: block;
+  width: 100%;
+  height: 150px;
+  color: var(--green);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+.fin-cancelled {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.fin-submit {
+  justify-content: flex-end;
+}
+.fin-print {
+  display: none;
+}
+.fin-document {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fin-document h2,
+.fin-document table,
+.fin-document p {
+  margin: 10px 0;
+}
+.fin-document tr {
+  break-inside: avoid;
+}
+.fin-document th:where(:last-child),
+.fin-document td:where(:last-child) {
+  text-align: right;
+}
+.fin-document th,
+.fin-document td {
+  padding: 10px 5px;
+}
+.fin-document tfoot th {
+  color: var(--ink);
+  font-size: 15px;
+}
+.fin-terms {
+  white-space: pre-wrap;
+}
+.fin-sign {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
+  margin: 52px 0 24px;
+  text-align: center;
+  break-inside: avoid;
+}
+.fin-sign span {
+  border-top: 1px solid var(--muted);
+  padding: 8px;
+}
+@media (max-width: 1000px) {
+  .fin-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .fin-due {
+    grid-template-columns: 1fr auto;
+  }
+  .fin-due > :first-child {
+    grid-column: 1 / -1;
+  }
+  .fin-due .actions {
+    flex-direction: column;
+  }
+  .fin-metrics strong,
+  .fin .stat > strong {
+    font-size: 16px;
+  }
+  .fin-metrics {
+    padding: 12px;
+    gap: 10px;
+  }
+  .fin-document table {
+    font-size: 11px;
+  }
+  .fin-document tfoot th {
+    font-size: 12px;
+  }
+}
+@media print {
+  body:has(.fin-print) {
+    overflow: visible;
+    background: white;
+  }
+  body:has(.fin-print) > :not(.fin-print) {
+    display: none;
+  }
+  .fin-print {
+    display: block;
+  }
+  .fin-print .fin-document {
+    font-size: 11pt;
+  }
+}
+@media screen and (max-width: 760px) {
+  .fin .table-wrap :is(table, tbody, tr, td) {
+    display: block;
+  }
+  .fin .table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .fin .table-wrap tr {
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+  }
+  .fin .table-wrap td {
+    padding: 4px 0;
+    border: 0;
+    white-space: normal;
+  }
+  .fin .table-wrap td:first-child {
+    font-weight: 650;
+  }
+  .fin .table-wrap td small,
+  .fin .table-wrap td details {
+    font-weight: 450;
+  }
+  .fin .table-wrap td[data-label] {
+    text-align: right;
+  }
+  .fin .table-wrap td[data-label]::before {
+    content: attr(data-label);
+    float: left;
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
