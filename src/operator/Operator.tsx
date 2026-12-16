@@ -11,15 +11,7 @@ import { effectiveRules, type Operation, permission } from "./registry.ts";
 import type { Draft, OperatorView, Purpose, ResultCard } from "./types.ts";
 import "./operator.css";
 
-export type Composer = {
-  active: boolean;
-  turn: number;
-  question: string;
-  edit: (text: string) => void;
-  resume: (text: string) => void;
-  submitted: (text: string) => void;
-  review: (draftId: string, card: ResultCard) => void;
-};
+export type ReviewCard = (draftId: string, card: ResultCard) => void;
 type Props = ModuleProps & { refresh: () => Promise<void> };
 const status: Record<Draft["status"], string> = {
   running: "Analisando…",
@@ -215,16 +207,21 @@ function EditDraft({
     </Modal>
   );
 }
-function Result({
+export function Result({
   draft,
   workspace,
   refresh,
   continueWith,
-  composer,
+  reviewCard,
   project,
   go,
   reload,
-}: PanelProps & { draft: Draft; refresh: Props["refresh"]; continueWith?: (d: Draft) => void; composer?: Composer }) {
+}: PanelProps & {
+  draft: Draft;
+  refresh: Props["refresh"];
+  continueWith?: (d: Draft) => void;
+  reviewCard?: ReviewCard;
+}) {
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [editing, edit] = useState(false),
@@ -253,27 +250,34 @@ function Result({
   const stale = active && workspace.revision !== draft.revision;
   return (
     <article className="op-inset">
-      <div className="row">
-        <Badge tone={active ? "warn" : draft.status === "applied" ? "good" : "neutral"}>{status[draft.status]}</Badge>
-        <small>
-          {stamp(draft.updated)} · {draft.scheduled ? "Agendado" : "Manual"} · Política {draft.version}
-        </small>
-      </div>
-      <h4>{draft.goal || "Atividade do operador"}</h4>
+      {(!reviewCard || draft.status !== "answered") && (
+        <div className="row">
+          <Badge tone={active ? "warn" : draft.status === "applied" ? "good" : "neutral"}>{status[draft.status]}</Badge>
+          {!reviewCard && (
+            <small>
+              {stamp(draft.updated)} · {draft.scheduled ? "Agendado" : "Manual"} · Política {draft.version}
+            </small>
+          )}
+        </div>
+      )}
+      {reviewCard && draft.scheduled && <small>Agendado · {stamp(draft.updated)}</small>}
+      {!reviewCard && <h4>{draft.goal || "Atividade do operador"}</h4>}
       {stale && (
         <p className="inline-error">A obra mudou. Descarte a proposta e refaça o pedido com os dados atuais.</p>
       )}
       {staleCards ? (
         <p role="status">Cálculo desatualizado. Confira as permissões e refaça a consulta.</p>
       ) : (
-        draft.cards?.map((card) => (
+        draft.cards?.map((card, index) => (
           <section className="op-effect stack" key={card.id}>
-            <div className="row">
-              <Badge tone="good">Cálculo conferido</Badge>
-              <small>
-                {day(card.asOf)} · {project.name}
-              </small>
-            </div>
+            {(!reviewCard || index === 0) && (
+              <div className="row">
+                {!reviewCard && <Badge tone="good">Cálculo conferido</Badge>}
+                <small>
+                  {day(card.asOf)} · {project.name}
+                </small>
+              </div>
+            )}
             <h4>{card.title}</h4>
             {card.partial && <small>Escopo parcial · somente dados autorizados.</small>}
             <ul>
@@ -283,8 +287,8 @@ function Result({
             </ul>
             {card.more && <small>Resultado limitado. Abra os registros para conferir todos os itens.</small>}
             <div className="actions">
-              {editors[card.operation] && composer && (
-                <button type="button" className="btn primary" onClick={() => composer.review(draft.id, card)}>
+              {editors[card.operation] && reviewCard && (
+                <button type="button" className="btn primary" onClick={() => reviewCard(draft.id, card)}>
                   {editors[card.operation]}
                 </button>
               )}
@@ -385,11 +389,14 @@ function Result({
             Cancelar pedido
           </button>
         )}
-        {continueWith && draft.status !== "running" && draft.goal && (
-          <button className="btn small" disabled={busy} onClick={() => continueWith(draft)}>
-            {staleCards ? "Recalcular" : "Retomar no novo pedido"}
-          </button>
-        )}
+        {continueWith &&
+          (!reviewCard || staleCards || draft.status === "failed" || draft.status === "cancelled") &&
+          draft.status !== "running" &&
+          draft.goal && (
+            <button className="btn small" disabled={busy} onClick={() => continueWith(draft)}>
+              {staleCards ? "Recalcular" : reviewCard ? "Editar pergunta" : "Retomar no novo pedido"}
+            </button>
+          )}
       </div>
       {error && !editing && (
         <p role="alert" className="inline-error">
@@ -409,30 +416,82 @@ function Result({
   );
 }
 
-function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { composer?: Composer }) {
-  const { project, view, go, reload, today, workspace, page, activeRules } = props;
-  const { composer } = props;
-  const [previous, setPrevious] = useState("");
-  const [purpose, changePurpose] = useState<Purpose>("question");
-  const input = composer?.question ?? previous;
-  const set = composer?.edit ?? setPrevious;
-
-  const [refs, select] = useState<string[]>([]),
-    [consent, allow] = useState(false);
-  const [error, fail] = useState(""),
-    [busy, wait] = useState(false);
+function requestSources({ project, workspace }: Pick<PanelProps, "project" | "workspace">) {
   const source = sourceList(project);
   for (const other of workspace.projects) {
     if (other.id !== project.id)
       source.set(`project:${other.id}`, { label: `Obra de destino · ${other.name}`, required: "portfolio.read" });
   }
-  const running = view.drafts.some((d) => d.status === "running");
-  const grants = Object.keys(view.rules).filter((key) => permission(key, activeRules, today) !== "off");
-  const paused =
-    workspace.defaults?.paused || view.paused || !view.configured || view.used >= view.dailyLimit || !grants.length;
+  return source;
+}
+export function RequestSources({
+  project,
+  workspace,
+  today,
+  activeRules,
+  refs,
+  busy,
+  change,
+}: Pick<PanelProps, "project" | "workspace" | "today" | "activeRules"> & {
+  refs: string[];
+  busy: boolean;
+  change: (refs: string[]) => void;
+}) {
+  const source = requestSources({ project, workspace });
+  return (
+    <>
+      {!!source.size && (
+        <details>
+          <summary>Evidências deste pedido · {refs.length} de 10</summary>
+          <div className="op-inset op-evidence">
+            <small>
+              Selecione as mensagens, movimentações ou referências de arquivos. O assistente recebe os dados dos
+              arquivos, sem o conteúdo. Para extrair o texto de um PDF, use a importação de contrato. Para consultar
+              outra obra, autorize a consulta da obra selecionada nos dois projetos.
+            </small>
+            {Array.from(source, ([ref, item]) => {
+              const available = permission(item.required, activeRules, today) === "read";
+              return (
+                <label key={ref} className="op-option">
+                  <input
+                    type="checkbox"
+                    checked={refs.includes(ref)}
+                    disabled={busy || !available || (!refs.includes(ref) && refs.length >= 10)}
+                    onChange={(e) => {
+                      change(e.target.checked ? [...refs, ref] : refs.filter((v) => v !== ref));
+                    }}
+                  />
+                  <span>
+                    {item.label}
+                    {!available && <small>Ative · {actionName(item.required)}</small>}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </details>
+      )}
+      {refs.length > 0 && (
+        <ul>
+          {refs.map((ref) => (
+            <li key={ref}>{source.get(ref)?.label ?? "Fonte indisponível"}</li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+export function useSubmission({
+  project,
+  workspace,
+  view,
+  reload,
+}: Pick<Props, "project" | "workspace"> & { view?: OperatorView; reload: () => void }) {
+  const [error, fail] = useState(""),
+    [busy, wait] = useState(false);
   // A transport error does not establish whether the server started a paid run.
   // Reconcile by key and only reuse that key on an explicit retry.
-  const pending = useRef<{ signature: string; key: string } | undefined>(undefined);
+  const pending = useRef<{ signature: string; key: string; active: boolean } | undefined>(undefined);
   // A slow acknowledgement must not clear a newer question or a local
   // input entered while the request was in flight.
   const current = useRef(true);
@@ -442,41 +501,41 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
       current.current = false;
     };
   }, []);
-  const goal = input.trim();
-  const signature = JSON.stringify([goal, refs, purpose, workspace.revision, view.version]);
-  async function submit() {
-    if (!goal || !consent || busy || paused || running) return;
+
+  async function submit(goal: string, refs: string[], done: (draft: Draft) => void, purpose?: Purpose) {
+    if (!goal || busy || !view || pending.current?.active) return;
+    const signature = JSON.stringify([project.id, goal, refs, purpose, workspace.revision, view.version]);
+
     wait(true);
     fail("");
     const key = pending.current?.signature === signature ? pending.current.key : crypto.randomUUID();
-    function done() {
+    function accepted(draft: Draft) {
       pending.current = undefined;
       if (current.current) {
-        if (composer) composer.submitted(goal);
-        else set("");
-        select([]);
+        done(draft);
+        reload();
       }
-      reload();
     }
     try {
-      pending.current = { signature, key };
-      await request<Draft>("agent/requests", {
+      pending.current = { signature, key, active: true };
+      const row = await request<Draft>("agent/requests", {
         projectId: project.id,
         revision: workspace.revision,
         version: view.version,
         key,
-        ...(composer ? { purpose } : {}),
+        ...(purpose ? { purpose } : {}),
         goal,
         refs,
-        consent,
+        consent: true,
       });
-      done();
+      accepted(row);
     } catch (e) {
-      if (composer && (!(e instanceof HttpError) || e.status >= 500)) {
+      if (purpose && (!(e instanceof HttpError) || e.status >= 500)) {
         const latest = await request<OperatorView>(
           `agent/permissions?projectId=${encodeURIComponent(project.id)}`,
         ).catch(() => undefined);
-        if (latest?.drafts.some((d) => d.requestKey === key)) return done();
+        const saved = latest?.drafts.find((d) => d.requestKey === key);
+        if (saved) return accepted(saved);
         fail("Envio sem confirmação. Confira o histórico antes de tentar novamente. Nenhum reenvio automático.");
         reload();
       } else {
@@ -486,27 +545,42 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
       }
     } finally {
       wait(false);
-      allow(false);
+      if (pending.current) pending.current.active = false;
     }
+  }
+  return { error, busy, submit };
+}
+function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
+  const { view, go, today, workspace, page, activeRules } = props;
+  const [input, set] = useState("");
+  const [refs, select] = useState<string[]>([]),
+    [consent, allow] = useState(false);
+  const { error, busy, submit: send } = useSubmission(props);
+  const running = view.drafts.some((d) => d.status === "running");
+  const grants = Object.keys(view.rules).filter((key) => permission(key, activeRules, today) !== "off");
+  const paused =
+    workspace.defaults?.paused || view.paused || !view.configured || view.used >= view.dailyLimit || !grants.length;
+  const goal = input.trim();
+  async function submit() {
+    if (!goal || !consent || busy || paused || running) return;
+    allow(false);
+    await send(goal, refs, () => {
+      set("");
+      select([]);
+    });
   }
   const assistant = page === "assistant";
   const drafts = view.drafts.filter((d) => page !== "inbox" || d.status === "review" || d.status === "running");
   function resume(d: Draft) {
-    if (composer) {
-      select([]);
-      allow(false);
-      changePurpose("question");
-      composer.resume(d.goal);
-      return;
-    }
     set([d.goal, d.answer, ""].join("\n\n").slice(0, 4000));
+    const source = requestSources(props);
     select(d.refs.filter((ref) => source.has(ref)));
     allow(false);
     document.getElementById("operator-goal")?.focus();
   }
   return (
     <div className="stack">
-      {assistant && (!composer || composer.active) && (
+      {assistant && (
         <form
           className="stack"
           onSubmit={(e) => {
@@ -538,31 +612,7 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
               <small>{grants.map(actionName).join(" · ")}</small>
             </details>
           )}
-          {composer && (
-            <fieldset className="op-fields stack">
-              <legend>O que a IA pode fazer neste pedido?</legend>
-              <div className="actions">
-                {(["question", "action"] as const).map((value) => (
-                  <label className="op-option" key={value}>
-                    <input
-                      type="radio"
-                      name="purpose"
-                      checked={purpose === value}
-                      disabled={busy}
-                      onChange={() => {
-                        changePurpose(value);
-                        allow(false);
-                      }}
-                    />
-                    {value === "question" ? "Só consultar" : "Preparar alterações"}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {composer && purpose === "question" ? (
-            <small>Somente consultas e prévias. Nenhum lançamento será feito.</small>
-          ) : view.shadow ? (
+          {view.shadow ? (
             <small>Modo de teste ativo. Você revisa todas as alterações.</small>
           ) : (
             <small>Ações automáticas autorizadas podem ser aplicadas diretamente.</small>
@@ -573,11 +623,7 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
               required
               maxLength={4000}
               disabled={busy || paused}
-              placeholder={
-                composer && purpose === "question"
-                  ? "Ex. O que vence até sexta?"
-                  : "Ex. Registre no diário de hoje que terminamos a pintura da sala."
-              }
+              placeholder="Ex. Registre no diário de hoje que terminamos a pintura da sala."
               value={input}
               onChange={(e) => {
                 set(e.target.value);
@@ -585,45 +631,15 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
               }}
             />
           </Field>
-          {!!source.size && (
-            <details>
-              <summary>Evidências deste pedido · {refs.length} de 10</summary>
-              <div className="op-inset op-evidence">
-                <small>
-                  Selecione as mensagens, movimentações ou referências de arquivos. O operador recebe os dados dos
-                  arquivos, sem o conteúdo. Para extrair o texto de um PDF, use a importação de contrato. Para consultar
-                  outra obra, autorize a consulta da obra selecionada nos dois projetos.
-                </small>
-                {Array.from(source, ([ref, item]) => {
-                  const available = permission(item.required, activeRules, today) === "read";
-                  return (
-                    <label key={ref} className="op-option">
-                      <input
-                        type="checkbox"
-                        checked={refs.includes(ref)}
-                        disabled={busy || !available || (!refs.includes(ref) && refs.length >= 10)}
-                        onChange={(e) => {
-                          select(e.target.checked ? [...refs, ref] : refs.filter((v) => v !== ref));
-                          allow(false);
-                        }}
-                      />
-                      <span>
-                        {item.label}
-                        {!available && <small>Ative · {actionName(item.required)}</small>}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </details>
-          )}
-          {composer && refs.length > 0 && (
-            <ul>
-              {refs.map((ref) => (
-                <li key={ref}>{source.get(ref)?.label}</li>
-              ))}
-            </ul>
-          )}
+          <RequestSources
+            {...props}
+            busy={busy}
+            refs={refs}
+            change={(values) => {
+              select(values);
+              allow(false);
+            }}
+          />
           <label className="op-option">
             <input
               type="checkbox"
@@ -651,13 +667,7 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
       {!drafts.length && <small>Nenhum pedido {page === "inbox" ? "aguardando revisão" : "registrado"}.</small>}
       <div className="stack" aria-live="polite">
         {drafts.map((d) => (
-          <Result
-            key={d.id + d.digest + d.status}
-            {...props}
-            draft={d}
-            composer={composer}
-            continueWith={assistant ? resume : undefined}
-          />
+          <Result key={d.id + d.digest + d.status} {...props} draft={d} continueWith={assistant ? resume : undefined} />
         ))}
       </div>
       {page === "history" &&
@@ -727,15 +737,11 @@ export function Operator(props: Props) {
   const state = useOperator(props);
   return <OperatorPanel {...props} state={state} />;
 }
-export function OperatorPanel({
-  state,
-  composer,
-  ...props
-}: Props & { state: ReturnType<typeof useOperator>; composer?: Composer }) {
+export function OperatorPanel({ state, ...props }: Props & { state: ReturnType<typeof useOperator> }) {
   const { view, update, now, error, reload } = state;
   const { project, page } = props;
   if (!view?.available && !error) return null;
-  if (composer && !composer.active && !view?.drafts.length && !error) return null;
+
   const activeRules = effectiveRules(view?.rules ?? {}, now);
   const settings = page === "connections";
   const count = view?.drafts.filter((d) => d.status === "review").length ?? 0;
@@ -745,13 +751,9 @@ export function OperatorPanel({
       ? "Histórico do operador"
       : page === "inbox"
         ? "Pedidos para revisar"
-        : composer
-          ? composer.active
-            ? "Com IA"
-            : "Pedidos com IA"
-          : "Operador da obra";
+        : "Operador da obra";
   return (
-    <details key={composer?.turn} className="card op" open={page === "assistant" || (page === "inbox" && count > 0)}>
+    <details className="card op" open={page === "assistant" || (page === "inbox" && count > 0)}>
       <summary>
         {settings ? <ShieldCheck size={18} /> : <Sparkles size={18} />} {title} · {project.name}
         {count > 0 && <Badge tone="warn">{count} para revisar</Badge>}
@@ -784,12 +786,7 @@ export function OperatorPanel({
             <Permissions {...props} activeRules={activeRules} view={view} reload={reload} update={update} />
           ) : (
             <Requests
-              key={
-                composer
-                  ? `${view.version}:${props.workspace.revision}:${composer.active}:${composer.turn}`
-                  : view.version
-              }
-              composer={composer}
+              key={view.version}
               {...props}
               activeRules={activeRules}
               view={view}

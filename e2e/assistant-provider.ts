@@ -42,6 +42,25 @@ globalThis.fetch = async (url, options) => {
   };
   const prompt = JSON.parse(body.input[0].content);
   const results = body.input.filter((item: { type: string }) => item.type === "function_call_output");
+  if (mode === "compare") {
+    if (!results.length) {
+      if (raw.includes("Guindaste") || raw.includes("125000")) throw Error("Unexpected previous answer");
+      log("due");
+      return reply("compute", { operation: "due", through: "friday" });
+    }
+    if (results.length === 1) {
+      log("cashForecast");
+      return reply("compute", { operation: "cashForecast" });
+    }
+    log("finding");
+    return reply("submitFinding", {
+      finding: {
+        answer: "O aluguel do guindaste já está incluído nas saídas previstas.",
+        results: ["r1", "r2"],
+        operations: [],
+      },
+    });
+  }
   if (mode === "editors") {
     const operation = prompt.goal.split(" ")[0];
     if (operation === "delayPreview") {

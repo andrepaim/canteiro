@@ -9,6 +9,7 @@ import { startServer } from "../server.ts";
 type Setup = Awaited<ReturnType<typeof setupProject>>;
 
 type Scenario =
+  | "compare"
   | "editors"
   | "disabled"
   | "conventional"
@@ -71,7 +72,7 @@ test("Local questions and source search stay private with Pi disabled", async ({
     await question.fill("Choveu ontem?");
     await question.press("Enter");
     const answer = page.locator(".ai-result");
-    await expect(answer).toContainText("Não identifiquei o assunto");
+    await expect(page.getByRole("status").filter({ hasText: "Não encontrei uma resposta" })).toBeVisible();
     await expect(question).toHaveValue("Choveu ontem?");
     await question.fill("Quais materiais?");
     await question.press("Enter");
@@ -89,19 +90,24 @@ test("Local questions and source search stay private with Pi disabled", async ({
 });
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-const goal = (page: Page) => page.getByLabel("O que deseja fazer nesta obra?");
-const consent = (page: Page) => page.getByLabel(/Autorizo enviar este pedido/);
+const goal = (page: Page) => page.getByLabel("Pergunta sobre a obra");
+const consent = (page: Page) => button(page, "Autorizar envio");
+const alterations = (page: Page) => page.getByRole("checkbox", { name: "Preparar alterações" });
 
-async function sendQuestion(page: Page, text: string) {
-  await expect(page.getByRole("radio", { name: "Só consultar" })).toBeChecked();
+async function sendQuestion(page: Page, text: string, expected = text) {
+  await expect(alterations(page)).not.toBeChecked();
   await goal(page).fill(text);
-  await expect(consent(page)).not.toBeChecked();
-  const send = button(page, "Enviar pedido");
-  await expect(send).toBeDisabled();
-  await consent(page).check();
+  await expect(consent(page)).toHaveCount(0);
+  await goal(page).press("Enter");
+  await expect(consent(page)).toBeVisible();
   const outbound = page.waitForRequest((request) => request.url().endsWith("/api/agent/requests"));
-  await send.press("Enter");
-  expect((await outbound).postDataJSON()).toMatchObject({ goal: text, purpose: "question", refs: [], consent: true });
+  await consent(page).press("Enter");
+  expect((await outbound).postDataJSON()).toMatchObject({
+    goal: expected,
+    purpose: "question",
+    refs: [],
+    consent: true,
+  });
 }
 
 async function seed(setup: Setup) {
@@ -165,32 +171,42 @@ test("Due dates match local facts without revealing ungranted bills", async ({ p
     await expect(local).toContainText(/Chapisco.*15%/);
     await expect(local).toContainText(/Guindaste.*1\.250,00/);
     const lines = await local.locator("li").allTextContents();
-    await button(page, "Continuar com IA").click();
-    await expect(goal(page)).toHaveValue(q);
+    await expect(page.getByRole("button", { name: /Continuar com IA|Usar IA|^Local$/ })).toHaveCount(0);
+    await expect(goal(page)).toHaveValue("");
     expect(await calls()).toBe("");
-    await sendQuestion(page, q);
+    const followup = "Detalhe isso por prazo";
+    const combined = followup + "\n\nPergunta anterior: " + q;
+    await goal(page).fill(followup);
+    await goal(page).press("Enter");
+    await expect(consent(page)).toBeVisible();
+    await button(page, "Remover pergunta anterior").click();
+    await expect(consent(page)).toHaveCount(0);
+    await goal(page).press("Enter");
+    await button(page, "Cancelar").click();
+    expect(await calls()).toBe("");
+    await button(page, q).click();
+    await sendQuestion(page, followup, combined);
     const results = page.locator("article.op-inset");
     await expect(results.first()).toContainText("Somente tarefas", { timeout: 10000 });
     await expect(results.first()).toContainText(lines[0]);
     await expect(results.first()).not.toContainText(/Guindaste|1\.250,00/);
     expect(await calls()).toBe("compute\nwithout-bill\n");
     await expect(page.getByLabel("Pergunta sobre a obra")).toBeVisible();
-    await button(page, "Retomar no novo pedido").click();
-    await expect(goal(page)).toHaveValue(q);
-    await expect(consent(page)).not.toBeChecked();
-    await expect(button(page, "Enviar pedido")).toBeDisabled();
+    await expect(goal(page)).toHaveValue("");
+    await expect(consent(page)).toHaveCount(0);
+    await expect(page.getByRole("log", { name: "Conversa" }).locator(".conversation-reply")).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await setup.post("agent/permissions/bills.read", { projectId: id, version: 2, rule: { mode: "read" } });
     await page.reload();
     await expect(results.first()).toContainText("Cálculo desatualizado");
     await expect(results.first()).not.toContainText("Chapisco");
     await button(page, "Recalcular").click();
-    await expect(goal(page)).toHaveValue(q);
-    await sendQuestion(page, q);
-    for (const line of lines) await expect(results.first()).toContainText(line, { timeout: 10000 });
+    await expect(goal(page)).toHaveValue(combined);
+    await sendQuestion(page, combined);
+    for (const line of lines) await expect(results.last()).toContainText(line, { timeout: 10000 });
     expect(await calls()).toBe("compute\nwithout-bill\ncompute\nwith-bill\n");
     await page.reload();
-    await expect(results.first()).toContainText(lines[1]);
+    await expect(results.last()).toContainText(lines[1]);
     await page.goto(`${host}/#obra/${otherId}/assistant`);
     await expect(page.locator(".page-head")).toContainText("Outra obra");
     await expect(page.getByLabel("Pergunta sobre a obra")).toHaveValue("");
@@ -210,15 +226,13 @@ test("Read-only turns refuse forged proposals and preserve the workspace", async
     await setup.post("agent/permissions/diary.private", { projectId, version: 2, rule: { mode: "review" } });
     const before = (await setup.current()).workspace;
     await page.goto(`${host}/#obra/${projectId}/assistant`);
-    await button(page, "Usar IA").click();
     await goal(page).fill("Registre no diário");
-    await page.getByRole("radio", { name: "Preparar alterações" }).check();
-    await consent(page).check();
-    await button(page, "Local").click();
+    await alterations(page).check();
+    await goal(page).press("Enter");
+    await expect(consent(page)).toBeVisible();
     await button(page, "O que vence até sexta?").click();
-    await button(page, "Continuar com IA").click();
-    await expect(consent(page)).not.toBeChecked();
-    await sendQuestion(page, "O que vence até sexta?");
+    await expect(consent(page)).toHaveCount(0);
+    await sendQuestion(page, "Detalhe os prazos até sexta");
     await expect(page.locator("article.op-inset")).toContainText("Falha", { timeout: 10000 });
     await expect(button(page, "Aprovar e aplicar")).toHaveCount(0);
     expect(await calls()).toBe("compute\nfinding\n");
@@ -231,7 +245,7 @@ test("A calculated plan opens the local editor and only an owner can apply it", 
     await readings(setup, ["assistant.draftPlan.read"]);
     const before = (await setup.current()).workspace;
     await page.goto(`${host}/#obra/${setup.project().id}/assistant`);
-    await button(page, "Usar IA").click();
+    await page.locator("main .tabs").getByRole("button", { name: "Perguntar" }).click();
     await sendQuestion(page, "Pintar 36 m² de parede na sala e trocar 3 tomadas");
     await button(page, "Revisar plano").click();
     await expect(page.getByRole("heading", { name: "Revise o plano sugerido" })).toBeVisible();
@@ -269,9 +283,8 @@ test("An interrupted assistant turn recovers locally without resending", async (
     await readings(setup, ["tasks.read", "assistant.due.read"]);
     const before = (await setup.current()).workspace;
     await page.goto(`${host}/#obra/${setup.project().id}/assistant`);
-    await button(page, "Usar IA").click();
     const q = "O que vence até sexta?";
-    await sendQuestion(page, q);
+    await sendQuestion(page, "Detalhe os prazos até sexta");
     await expect(page.locator("article.op-inset")).toContainText("Falha", { timeout: 10000 });
     await page.reload();
     await expect(page.locator("article.op-inset")).toContainText("Falha");
@@ -314,7 +327,7 @@ test("Agent tools and conventional AI require separate authorization", async ({ 
     const before = (await setup.current()).workspace;
     await page.goto(`${host}/#obra/${setup.project().id}/assistant`);
     await page.getByLabel("Pergunta sobre a obra").fill("Como está o chapisco?");
-    await page.getByText(/Consultar com OpenAI e conferir fontes/).click();
+    await page.getByText(/Consultar fontes da obra/).click();
     await page.getByRole("checkbox", { name: /Chapisco/ }).check();
     const submit = button(page, "Perguntar com fontes");
     await expect(submit).toBeDisabled();
@@ -389,13 +402,13 @@ test("A unified action recovers a lost response and still needs owner review", a
       // The server accepted this turn but the browser missed its response.
       await route.abort("failed");
     });
-    await button(page, "Usar IA").click();
     await goal(page).fill("Confira os prazos e registre Inspeção agendada no diário privado");
-    await consent(page).check();
-    await page.getByRole("radio", { name: "Preparar alterações" }).check();
-    await expect(consent(page)).not.toBeChecked();
-    await consent(page).check();
-    await button(page, "Enviar pedido").click();
+    await goal(page).press("Enter");
+    await expect(consent(page)).toBeVisible();
+    await alterations(page).check();
+    await expect(consent(page)).toHaveCount(0);
+    await goal(page).press("Enter");
+    await consent(page).click();
     await expect(page.getByLabel("Pergunta sobre a obra")).toBeVisible();
     const result = page.locator("article.op-inset");
     await expect(result).toContainText("Aguardando aprovação", { timeout: 10000 });
@@ -436,7 +449,6 @@ test("Assisted previews reopen the correct mobile editors without applying chang
     await page.setViewportSize({ width: 360, height: 820 });
     await page.goto(host + "/#obra/" + setup.project().id + "/assistant");
     for (const [operation, name] of Object.entries(editors)) {
-      await button(page, "Usar IA").click();
       await sendQuestion(page, operation + " Pintar cozinha");
       await expect(button(page, name)).toBeVisible({ timeout: 10000 });
     }
@@ -449,6 +461,42 @@ test("Assisted previews reopen the correct mobile editors without applying chang
       await page.keyboard.press("Escape");
       await expect(editor).toBeHidden();
     }
+    expect((await setup.current()).workspace).toEqual(before);
+  });
+});
+
+test("One conversation combines a typed deadline, a cash comparison and another direct question", async ({ page }) => {
+  await withAssistant(page, "compare", async (host, setup, calls) => {
+    await seed(setup);
+    await readings(setup, [
+      "tasks.read",
+      "bills.read",
+      "finance.read",
+      "assistant.due.read",
+      "assistant.cashForecast.read",
+    ]);
+    const before = (await setup.current()).workspace;
+    await page.goto(host + "/#obra/" + setup.project().id + "/assistant");
+    const q = "O que vence até sexta?";
+    await goal(page).fill(q);
+    await goal(page).press("Enter");
+    const thread = page.getByRole("log", { name: "Conversa" });
+    await expect(thread).toContainText(/Guindaste.*1\.250,00/);
+    await expect(consent(page)).toHaveCount(0);
+    expect(await calls()).toBe("");
+    const followup = "Compare isso com o caixa dos próximos 30 dias.";
+    await sendQuestion(page, followup, followup + "\n\nPergunta anterior: " + q);
+    const cards = thread.locator(".op-effect");
+    await expect(cards).toHaveCount(2, { timeout: 10000 });
+    await expect(cards.first()).toContainText(/Guindaste.*1\.250,00/);
+    await expect(cards.last()).toContainText(/Variação de caixa.*-R.*1\.250,00/);
+    await expect(thread.locator(".conversation-reply .eyebrow")).toHaveText(["Assistente", "Assistente"]);
+    await expect(thread).not.toContainText(/Cálculo local|Com IA|Operador da obra/);
+    await goal(page).fill("Qual o avanço?");
+    await goal(page).press("Enter");
+    await expect(thread).toContainText("Avanço físico");
+    await expect(thread.locator(".conversation-turn")).toHaveCount(3);
+    expect(await calls()).toBe("due\ncashForecast\nfinding\n");
     expect((await setup.current()).workspace).toEqual(before);
   });
 });

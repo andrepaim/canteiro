@@ -15,19 +15,18 @@ A confirmação de um exemplo também grava alterações quando feita em uma ins
 
 ## Assistente unificado
 
-Para experimentar a nova tela com dados fictícios, encerre a demonstração e execute `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo`. Em uma instalação privada, siga as [instruções de ativação](deployment.md#assistente-unificado). A opção **Usar IA** depende da liberação do agente no servidor privado. A demonstração fica no modo local.
+Em **Assistente → Perguntar**, escreva uma pergunta ou use um dos atalhos. A resposta aparece na conversa, com a data e os registros que você pode conferir. Continue no mesmo campo.
 
-| Quero… | Onde começar |
-| --- | --- |
-| Ver o que vence até sexta | **Assistente → Perguntar → Local**. Use o atalho ou digite a pergunta. Confira a data em **Cálculo local** e abra **Consultar registros**. |
-| Gerar um plano sem enviar a descrição | **Criar plano**. Deixe a geração externa desmarcada e revise as premissas e os valores antes de aplicar. |
-| Comparar prazos e previsão de caixa com o Pi | **Continuar com IA → Só consultar**. Confira as permissões, ajuste a pergunta e autorize o envio. |
-| Pedir uma mudança ao operador | **Usar IA → Preparar alterações**. Confira se o modo de teste está ativo e quais ações já podem ocorrer automaticamente. |
-| Investigar uma mensagem ou um PIX | Abra a [investigação](automation.md#agente-da-obra) no Assistente ou na caixa de entrada. Importar uma conclusão cria uma pendência para revisão. |
+1. Pergunte “O que vence até sexta?”. Confira as tarefas e as contas em aberto, inclusive as atrasadas.
+2. Pergunte “Compare isso com o caixa dos próximos 30 dias”. O Assistente mostra qual pergunta anterior vai usar. Se quiser, remova a referência pelo botão **×**.
+3. Quando for preciso consultar um serviço externo, confira o provedor, os dados autorizados e o possível consumo de créditos. Use **Autorizar envio** ou **Cancelar**. Cancelar mantém o texto disponível para editar.
+4. Continue com “Qual o avanço?”. Consultas como essa funcionam mesmo sem conexão com o provedor.
 
-As perguntas locais funcionam sem modelo, inclusive quando a conta está indisponível. Uma pergunta sem correspondência fica no computador até você decidir enviá-la. A pesquisa local nas fontes, a consulta a trechos com a OpenAI e o [pedido ao operador](operador.md#consultar-pelo-assistente-unificado) são escolhas separadas.
+As perguntas são somente para consulta. Para propor mudanças, marque **Preparar alterações** antes de enviar. Confira as condições de aprovação. As [investigações de mensagens e PIX](automation.md#agente-da-obra), a criação de planos e a importação de contratos mantêm suas próprias revisões.
 
-**Últimas perguntas nesta aba** guarda até cinco perguntas recentes da obra em memória. Escolher uma delas permite editar o texto. Para continuar com IA, inclua na pergunta o que deve ser comparado, selecione novamente as evidências e autorize o pedido. O Assistente volta ao modo local após o envio. As respostas e as fontes da conversa anterior não seguem automaticamente para o modelo. O histórico de pedidos do operador fica separado dessa lista temporária.
+**Consultar fontes da obra** permite pesquisar os registros e escolher trechos para uma consulta específica. **Últimas perguntas nesta aba** guarda até cinco perguntas desta obra em memória. As respostas e fontes anteriores não acompanham a próxima pergunta. Ao trocar de obra, o Assistente limpa o contexto temporário.
+
+Para experimentar com dados fictícios, execute `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo`. A demonstração não faz consultas externas. Veja as [instruções de ativação](deployment.md#assistente-unificado) para usar a conversa em uma instalação privada.
 
 ## Estimativas e respostas locais
 

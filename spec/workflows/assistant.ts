@@ -87,11 +87,11 @@ export const assistant: Workflow = {
       handler: composer,
       guard:
         "The server controls the unified interface with CANTEIRO_UNIFIED_ASSISTANT. Pi also requires explicit project access.",
-      outcome: "Start locally. Offer AI only when the project permits operator requests.",
+      outcome: "Use one conversation and route each question by its content and authorized sources.",
       failure:
         "Retain the local workflow if configuration cannot be read. Rollback must remove the new computation tools.",
       effects: ["read"],
-      ui: "Assistente distinguishes local use from Usar IA. The demo never offers a paid request.",
+      ui: "Use the same question field and assistant identity for every reply. The demo never offers a paid request.",
     },
     {
       ...owner,
@@ -104,7 +104,7 @@ export const assistant: Workflow = {
       handler: "src/inbox/local.ts",
       guard: "Use the owner’s current workspace, selected project and business date. No operator grant is needed.",
       outcome: "Calculate deadlines, cash, advances, costs, alerts, materials or progress in the browser.",
-      failure: "An unrecognized question offers local examples. Never escalate it to a paid request.",
+      failure: "An unrecognized question can request consent or offer examples. Never send it without consent.",
       effects: ["read", "temporary"],
       ui: "Assistente → Perguntar shows the result and a link to the underlying records.",
     },
@@ -128,7 +128,7 @@ export const assistant: Workflow = {
       id: "request",
       from: "ready",
       to: "running",
-      event: "Choose AI and the purpose of this turn",
+      event: "Authorize the requested data sharing for this turn",
       capabilities: [],
       routes: ["POST /api/agent/requests"],
       handler: requests,
@@ -298,13 +298,12 @@ export const assistant: Workflow = {
       event: "Ask again or select context for a follow-up",
       capabilities: [],
       routes: [],
-      handler: composer,
+      handler: "src/intelligence/Conversation.tsx",
       guard: "The same project is open. Computing an answer does not grant further provider access.",
-      outcome:
-        "Start locally by default. Only explicit selection and fresh consent can supply context to a new AI turn.",
+      outcome: "Show the relevant previous question as removable context. Require fresh consent before sharing it.",
       failure: "On project switch, discard transient questions, selections and prior context.",
       effects: ["temporary"],
-      ui: "The next question remains local unless the owner chooses AI again.",
+      ui: "Keep the input and replies together. No route selector or copy step is required.",
     },
     {
       ...owner,
@@ -420,7 +419,7 @@ export const assistant: Workflow = {
   requirements: [
     {
       id: "AST-001",
-      rule: "Direct questions, source search and plan preparation work with no model. The demo and local mode never send unsupported questions or drafts to a provider.",
+      rule: "Direct questions, source search and plan preparation work with no model. Unsupported questions remain private until explicit consent. The demo never contacts providers.",
       transitions: ["open", "local", "find", "draft"],
       success: ["shortcuts", "intents", "privateSearch", "localPlan"],
       rejection: ["privateSearch", "boundaries", "rollback"],
@@ -457,9 +456,9 @@ export const assistant: Workflow = {
       id: "AST-004",
       rule: "Run bounded calculations through Pi. A result card must come from a successful computation in this run. A terminal response cannot invent a result or grant permission.",
       transitions: ["request", "resume", "present", "return"],
-      success: ["results", "budget", "pi"],
+      success: ["results", "budget", "pi", "routing", "followupRouting"],
       rejection: ["results", "limits", "readOnly"],
-      browser: ["dueUI", "questionUI"],
+      browser: ["dueUI", "questionUI", "conversationUI"],
     },
     {
       id: "AST-005",
@@ -569,6 +568,18 @@ export const assistant: Workflow = {
       "restores an applied contract and replay receipt without the pending PDF, grants, link or session",
     ],
     privateUI: [browser, "Local questions and source search stay private with Pi disabled"],
+    conversationUI: [
+      browser,
+      "One conversation combines a typed deadline, a cash comparison and another direct question",
+    ],
+    routing: [
+      "tests/assistant-conversation.test.ts",
+      "answers typed shortcuts and simple follow-ups without a provider",
+    ],
+    followupRouting: [
+      "tests/assistant-conversation.test.ts",
+      "routes comparisons with only the relevant previous question",
+    ],
     dueUI: [browser, "Due dates match local facts without revealing ungranted bills"],
     questionUI: [browser, "Read-only turns refuse forged proposals and preserve the workspace"],
     editorsUI: [browser, "Assisted previews reopen the correct mobile editors without applying changes"],

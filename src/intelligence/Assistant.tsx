@@ -1,16 +1,15 @@
-import { ArrowRight, ArrowUpRight, Check, ClipboardList, MessageCircle, Plus, Sparkles, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { ArrowRight, Check, ClipboardList, MessageCircle, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { brl, day } from "../domain/common.ts";
 import type { BriefPlan } from "../domain/types.ts";
-import { type Composer, OperatorPanel, useOperator } from "../operator/Operator.tsx";
+import { OperatorPanel, useOperator } from "../operator/Operator.tsx";
 import type { ResultCard } from "../operator/types.ts";
 import { AgentInbox } from "../ui/Agent.tsx";
-import { Badge, Field } from "../ui/common.tsx";
+import { Field } from "../ui/common.tsx";
+import { Conversation } from "./Conversation.tsx";
 import { PriceBenchmarks } from "./CostReview.tsx";
-import { EvidenceQuestions } from "./EvidenceQuestions.tsx";
 import { api, Currency, Dictation, explain, NumberInput, type Props, Text } from "./fields.tsx";
-import { records } from "./insights.ts";
-import { answer, estimate, type Intent, identify, localDraft, shortcuts } from "./local.ts";
+import { estimate, localDraft } from "./local.ts";
 import { PreviewEditor } from "./PreviewEditor.tsx";
 import type { Draft } from "./schema.ts";
 
@@ -20,14 +19,11 @@ type AssistantProps = Props & {
   remember: (q: string) => void;
   questions: string[];
 };
-type Mode = "local" | "ai" | "plan";
-
 export function Assistant(props: AssistantProps) {
-  const { project, demo, options, questions, go } = props;
+  const { project, demo, options, go } = props;
   const state = useOperator(props, !demo);
   const unified = !!(options.unified || state.view?.unified);
-  const [question, setQuestion] = useState(unified ? (questions[0] ?? "") : "");
-  const [mode, choose] = useState<Mode>(!question && !project.planning.phases.length ? "plan" : "local");
+  const [planning, plan] = useState(!project.planning.phases.length && !props.questions.length);
   // Card IDs are scoped to a single request. Recheck the current response
   // instead of keeping any card contents after expiry or a workspace change.
   const [selection, open] = useState<{ draftId: string; cardId: string }>();
@@ -37,41 +33,6 @@ export function Assistant(props: AssistantProps) {
       (d) => d.id === selection.draftId && !d.staleCards && d.revision === props.workspace.revision,
     );
   const handoff = selected?.cards?.find((c) => c.id === selection?.cardId);
-  const [turn, nextTurn] = useState(0);
-  const canAsk = unified && state.view?.available && state.view.unified && state.view.configured;
-  const ai = canAsk && mode === "ai";
-  function remember(text: string) {
-    if (unified) props.remember(text);
-  }
-  function showLocal(text: string) {
-    setQuestion(text);
-    choose("local");
-    window.requestAnimationFrame(() => document.getElementById("assistant-question")?.focus());
-  }
-  function openAIComposer(text: string) {
-    nextTurn((n) => n + 1);
-    setQuestion(text);
-    choose("ai");
-    window.requestAnimationFrame(() => document.getElementById("operator-goal")?.focus());
-  }
-  const composer: Composer = {
-    active: !!ai,
-    turn,
-    question,
-    edit: setQuestion,
-    resume: openAIComposer,
-    submitted: (text) => {
-      remember(text);
-      setQuestion("");
-      choose("local");
-    },
-    review: (draftId, card) => {
-      open({ draftId, cardId: card.id });
-      if (!card.plan) return;
-      choose("plan");
-      window.requestAnimationFrame(() => document.querySelector("main h1")?.scrollIntoView({ block: "center" }));
-    },
-  };
   return (
     <div className="stack">
       <div className="page-head">
@@ -79,107 +40,55 @@ export function Assistant(props: AssistantProps) {
           <h1>Assistente</h1>
           <p>{unified ? project.name : "Consulte os registros ou transforme uma descrição em um plano de obra."}</p>
         </div>
-        <Badge tone="good">{ai ? "Com IA" : "Modo local disponível"}</Badge>
       </div>
       <div className="tabs">
         <button
           type="button"
-          aria-pressed={mode !== "plan"}
-          className={mode !== "plan" ? "active" : ""}
-          onClick={() => choose(ai ? "ai" : "local")}
+          aria-pressed={!planning}
+          className={!planning ? "active" : ""}
+          onClick={() => plan(false)}
         >
           <MessageCircle size={16} /> Perguntar
         </button>
         <button
           type="button"
-          aria-pressed={mode === "plan"}
-          className={mode === "plan" ? "active" : ""}
+          aria-pressed={planning}
+          className={planning ? "active" : ""}
           onClick={() => {
             open(undefined);
-            choose("plan");
+            plan(true);
           }}
         >
           <ClipboardList size={16} /> Criar plano
         </button>
       </div>
-      {unified && (
-        <div className="row">
-          <div className="actions">
-            <button
-              type="button"
-              aria-pressed={!ai && mode !== "plan"}
-              className={"btn small " + (!ai && mode !== "plan" ? "primary" : "")}
-              onClick={() => showLocal(question)}
-            >
-              Local
-            </button>
-            {canAsk && (
-              <button
-                type="button"
-                className={"btn small " + (ai ? "primary" : "")}
-                aria-pressed={!!ai}
-                onClick={() => openAIComposer(question)}
-              >
-                <Sparkles /> Usar IA
-              </button>
-            )}
-          </div>
-          <small>
-            {ai
-              ? "Confira os dados antes de enviar."
-              : demo
-                ? "Demonstração · sem envios externos."
-                : canAsk
-                  ? "Perguntas locais não usam créditos."
-                  : state.error
-                    ? "Não foi possível verificar a IA. O modo local continua disponível."
-                    : state.view?.available && !state.view.configured
-                      ? "Conecte um modelo em Integrações para usar a IA."
-                      : state.view
-                        ? "Operador desativado. As perguntas locais continuam disponíveis."
-                        : "Verificando disponibilidade da IA…"}
-          </small>
-        </div>
-      )}
-      {mode === "plan" ? (
+      <div hidden={planning}>
+        <Conversation
+          {...props}
+          unified={unified}
+          state={state}
+          reviewCard={(draftId, card) => {
+            open({ draftId, cardId: card.id });
+            if (card.plan) {
+              plan(true);
+              window.requestAnimationFrame(() =>
+                document.querySelector("main h1")?.scrollIntoView({ block: "center" }),
+              );
+            }
+          }}
+        />
+      </div>
+      {planning && (
         <Plan
           {...props}
           key={handoff?.plan ? selected?.id + ":" + handoff.id : "local"}
           handoff={handoff?.plan ? handoff : undefined}
         />
-      ) : (
-        !ai && (
-          <Questions
-            {...props}
-            question={question}
-            set={setQuestion}
-            remember={remember}
-            ask={canAsk ? openAIComposer : undefined}
-          />
-        )
       )}
       {handoff && selected && !handoff.plan && (
         <PreviewEditor {...props} card={handoff} goal={selected.goal} close={() => open(undefined)} />
       )}
-      {unified && questions.length > 0 && mode !== "plan" && (
-        <details className="assistant-recent card">
-          <summary>Últimas perguntas nesta aba</summary>
-          <div className="stack">
-            <small>Escolha uma pergunta para editar. As respostas e fontes anteriores não são enviadas.</small>
-            {questions.map((q) => (
-              <button
-                key={q}
-                type="button"
-                className="text-link"
-                onClick={() => (ai ? openAIComposer(q) : showLocal(q))}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
-      {!demo && <OperatorPanel {...props} state={state} composer={unified ? composer : undefined} />}
+      {!unified && !demo && <OperatorPanel {...props} state={state} />}
       {unified && !demo && (
         <>
           <AgentInbox {...props} imported={() => go("inbox")} />
@@ -196,108 +105,6 @@ export function Assistant(props: AssistantProps) {
     </div>
   );
 }
-function Questions(
-  props: Props & {
-    question: string;
-    set: (text: string) => void;
-    remember: (text: string) => void;
-    ask?: (text: string) => void;
-  },
-) {
-  const { project, workspace, today, go } = props;
-  const { question, set, remember, ask } = props;
-  const [local, setLocal] = useState<{ question: string; intent: Intent }>();
-  const resultRef = useRef<HTMLElement>(null);
-  function revealAnswer() {
-    window.requestAnimationFrame(() => resultRef.current?.scrollIntoView({ block: "nearest" }));
-  }
-  const sources = useMemo(() => records(project, today), [project, today]);
-  const result = local && local.question === question.trim() ? answer(local.intent, project, workspace, today) : null;
-  function submit(q: string, intent = identify(q)) {
-    set(q);
-    setLocal({ question: q, intent });
-    remember(q);
-    revealAnswer();
-  }
-  return (
-    <>
-      <form
-        className="card stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(question.trim());
-        }}
-      >
-        <div>
-          <span className="eyebrow">{project.name}</span>
-          <h2>O que você quer saber?</h2>
-        </div>
-        <div className="ai-inline">
-          <input
-            required
-            id="assistant-question"
-            aria-label="Pergunta sobre a obra"
-            placeholder="Quanto falta receber?"
-            value={question}
-            maxLength={1000}
-            onChange={(e) => {
-              setLocal(undefined);
-              set(e.target.value);
-            }}
-          />
-          <button className="btn primary" type="submit" disabled={!question.trim()}>
-            Perguntar <ArrowRight />
-          </button>
-        </div>
-        <div className="actions">
-          {shortcuts.map(({ label, intent }) => (
-            <button key={label} type="button" className="btn small" onClick={() => submit(label, intent)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <small>
-          O cálculo local usa os registros da obra. Abra as fontes para pesquisar conversas e consultar trechos
-          selecionados.
-        </small>
-      </form>
-      <EvidenceQuestions list={sources} key={workspace.revision + ":" + question} {...props} />
-      {result && (
-        <article ref={resultRef} className="card stack ai-result" aria-live="polite">
-          <div>
-            <span className="eyebrow">
-              {props.options.unified && "Cálculo local · "}Registros de {day(today)}
-            </span>
-            <h2>{result.title}</h2>
-          </div>
-          <ul>
-            {result.lines
-              .map((text, position) => ({ text, id: position }))
-              .map(({ text, id }) => (
-                <li key={id}>{text}</li>
-              ))}
-          </ul>
-          <div className="actions">
-            {ask && (
-              <button type="button" className="btn" onClick={() => ask(question)}>
-                Continuar com IA
-              </button>
-            )}
-            <button type="button" className="btn" onClick={() => go(result.page)}>
-              Consultar registros <ArrowUpRight />
-            </button>
-            {props.options.unified && local?.intent.operation === "due" && (
-              <button type="button" className="btn" onClick={() => go("finance")}>
-                Abrir Financeiro
-              </button>
-            )}
-          </div>
-        </article>
-      )}
-    </>
-  );
-}
-
 const example =
   "Reformar uma cozinha de 12 m². Retirar o piso, instalar porcelanato, trocar 4 tomadas e pintar as paredes.";
 function Plan(props: Props & { handoff?: ResultCard }) {

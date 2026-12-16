@@ -7,7 +7,7 @@
 The eight changes below are implemented on one branch. The unified screen is opt-in while the live pilot is pending. The rest of this document preserves the original proposal, examples and baseline. For the shipped behavior, see the [owner walkthrough](intelligence.md#assistente-unificado), [deployment and rollback instructions](deployment.md#assistente-unificado), [effective grants](operator-registry.md) and [AST-001 through AST-009](specs/unified-assistant.md).
 
 - **Local use.** After building, run `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo`. No credentials are required. The six shortcuts, source search and plan editor remain available independently of Pi.
-- **Private pilot.** Use `CANTEIRO_UNIFIED_ASSISTANT=1 CANTEIRO_AGENT=1 npm start` with a configured provider. Enable only the required calculation and underlying reads for one project. The [18 calculation permissions](../src/operator/calculationGrants.ts) begin off. Choose **Só consultar** for the first turn. A follow-up reuses the question text and requires fresh consent.
+- **Private pilot.** Use `CANTEIRO_UNIFIED_ASSISTANT=1 CANTEIRO_AGENT=1 npm start` with a configured provider. Enable only the required calculation and underlying reads for one project. The [18 calculation permissions](../src/operator/calculationGrants.ts) begin off. A question is read-only by default. The assistant routes it automatically. Follow-ups can reference the previous question and require fresh consent before external submission.
 - **Results.** The actual [tool response](../src/operator/computations.ts) uses a bounded `items` array, per-operation facts, `sections`, `partial`, `total` and an optional `next` offset. The server validates result handles, then rebuilds cards under the same business date, revision and effective grants. Links open the relevant project page. Review drafts in the owner editor before applying them.
 - **Rollback.** Pause the operator and restart with `CANTEIRO_UNIFIED_ASSISTANT=0`. The previous layout returns and new calculation grants are cleared. Re-enabling the unified path requires granting the calculations again. Confirmed business records remain available.
 
@@ -21,7 +21,7 @@ The eight changes below are implemented on one branch. The unified screen is opt
 | All grants enabled | The first provider request for the full-catalog test fixture used 13,598 of 32,768 bytes. Longer inputs and later calls are still subject to the limit. |
 | Deliberate regressions | In a disposable copy, bypassing section prerequisites, exposing withheld bills and permitting proposals in a question caused four focused tests to fail. |
 | Backup and rollback | A disposable SQLite backup reopened with the original workspace and no operator grants or pending calculation runs. The original still returned its card. Disabling and re-enabling the feature invalidated the previous results. |
-| Coverage | 146 capabilities, 75 HTTP entry points, 19 workflows, 204 transitions and 70 rules. The new workflow has 24 transitions and 75 test bindings. |
+| Coverage | 146 capabilities, 75 HTTP entry points, 19 workflows, 204 transitions and 70 rules. The new workflow has 24 transitions and 78 test bindings. |
 
 No live account was used. Real-model accuracy, cost, latency and unnecessary reviews still require a separately approved, spending-limited pilot. Keep the flag and legacy layout available until that pilot is complete.
 
@@ -31,35 +31,29 @@ Give contractors one place to ask questions, check evidence, prepare work and re
 
 **First proof.** On Friday an owner asks *O que vence até sexta?* The local answer includes overdue items and today's open tasks and accounts. No data leaves the application. The owner then asks Pi *Compare isso com as entradas previstas nos próximos 30 dias*. The owner selects the previous question as context. Pi calls the same deadline calculation and the cash forecast, subject to grants. Canteiro displays the figures and links to the records. An earlier answer is never permission to share its contents.
 
-### The proposed screen
+### One conversation
 
 ```text
 Assistente                                      Reforma em Pinheiros
-[Até sexta]  [Caixa em 30 dias]  [Avanço]  [Criar plano]  [Contrato]
 
-O que vence até sexta?                                     [Perguntar]
-[Local ✓]  [Usar IA]                         [Selecionar fontes · 0]
-
-Cálculo local  ·  até sexta, incluindo atrasos
+                       O que vence até sexta?
+Assistente
+Até sexta, incluindo atrasos
 Tarefas em aberto                         [Abrir cronograma]
 Contas a pagar e a receber                 [Abrir financeiro]
-[Comparar com a previsão de caixa usando IA]
 
-Para revisar       1 proposta  ·  1 investigação      [Caixa de entrada]
+                       Compare isso com o caixa dos próximos 30 dias.
+Assistente
+O guindaste já está incluído nas saídas previstas.
+Entradas previstas · Saídas previstas · Variação de caixa
+
+[Faça outra pergunta…]                                      [Enviar]
+[ ] Preparar alterações
 ```
 
-This is a sketch. Keep Portuguese labels, keyboard navigation, visible focus, screen-reader status updates and a single-column layout at 360 px. Restore the last project page on return from a record. Never carry an unsent message or evidence across projects.
+The [conversation](../src/intelligence/Conversation.tsx) shows one identity, composer and thread. The [router](../src/application/assistant/conversation.ts) sends supported questions to the existing selectors. Complex questions can use Pi if configured and permitted. The owner sees the relevant prior question and can remove it. Always request consent before sending data externally. Keep the input editable after cancellation. Never share prior answers or silently attach sources.
 
-| User intent | Default behavior | What the owner sees |
-| --- | --- | --- |
-| Ask a supported question, tap a shortcut or generate a local plan | Run the deterministic function immediately | **Cálculo local**, data date, scope, underlying records and editable inputs |
-| Ask something unrecognized locally | Show examples and preserve the text | Offer **Usar IA** only when available. Never send on a failed local match |
-| Explicitly choose the agent | Show selected sources, permitted categories, provider, possible cost and confirmation | **Com IA**, tool results, limitations and any proposed changes |
-| Investigate a payment, delivery, progress report or follow-up | Open the existing constrained investigation with the relevant selection | Evidence, rationale, **Importar para revisão**, then the separate inbox decision |
-| Prepare a plan, contract or change | Open the appropriate editor with a preview | Source, assumptions, affected records, client visibility and a separate apply action |
-| AI is off, unavailable, paused or over quota | Continue locally. Never queue a paid retry | A specific reason, local alternatives and a link to the relevant setting when useful |
-
-After an explicit AI turn, return to local by default. Keep a short, in-memory conversation for this project and tab. For a follow-up, show a selectable prior question or result reference, resolve it against the current permissions and revision, and request consent for the new turn. Keep the existing persisted run and review histories. Do not send an entire transcript or introduce permanent chat storage.
+Investigations, plan editing and PDF review retain their own authority checks. Clear transient questions and evidence on a project switch. Keep persisted run and approval histories separate from temporary conversation context.
 
 ## 2. Current boundaries to preserve
 
@@ -170,7 +164,7 @@ For `due`, extract the existing weekday and relative-date logic into a typed sel
 | Pi also has `bills.read` | Return both sections. Verify the same due dates, directions, progress and open amounts as the local answer at the same revision. |
 | A grant changes during the turn | Stop the run before sending another tool result. Hide stale cards and offer the local view. |
 
-A request authorizes a specific purpose and selection. Display **Só consultar** and **Preparar alterações** before agent submission. Do not infer authority from a verb in the message. Ensure the read-only path cannot smuggle an action through a prior result, a contract handoff or a forged terminal call.
+A request authorizes a specific purpose and selection. Keep questions read-only unless the owner explicitly checks **Preparar alterações**. Do not infer authority from a verb in the message. Ensure the read-only path cannot smuggle an action through a prior result, a contract handoff or a forged terminal call.
 
 ### State, compatibility and recovery
 

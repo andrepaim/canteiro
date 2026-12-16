@@ -144,10 +144,7 @@ export function EvidenceQuestions({
   }
   return (
     <details className="card">
-      <summary>
-        {options.model ? "Consultar com OpenAI e conferir fontes" : "Consultar fontes da obra"} · {hits.length}{" "}
-        coincidências
-      </summary>
+      <summary>Consultar fontes da obra · {hits.length} coincidências</summary>
       <div className="stack">
         <p>
           Pesquise trechos de conversas, decisões, diário, fichas de arquivos e registros financeiros. Confira as
@@ -236,7 +233,7 @@ export function EvidenceQuestions({
         {error && <p role="alert">{error}</p>}
         {reply ? (
           <div className="stack" aria-live="polite">
-            <h3>Leitura da OpenAI · {day(today)}</h3>
+            <h3>Assistente · {day(today)}</h3>
             {reply.claims.map((c, i) => {
               const basis = Array.from(new Set(c.refs)).map((n) => sources[n - 1]);
               return (

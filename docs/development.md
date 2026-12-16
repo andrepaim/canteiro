@@ -27,12 +27,12 @@ Use `npm run check` for the full evidence run. It collects results during the us
 
 ### Browser scenarios
 
-Run `npm run build` first. Use `npm run test:e2e` to run all 76 scenarios, or select a Playwright project.
+Run `npm run build` first. Use `npm run test:e2e` to run all 77 scenarios, or select a Playwright project.
 
 | Command | Coverage |
 | --- | --- |
 | `npm run test:e2e -- --project=app` | 20 existing scenarios, including [five viewport widths](../e2e/layout.spec.ts), [restart and concurrent edits](../e2e/restart.spec.ts) and [PIX investigations](../e2e/agent.spec.ts) |
-| `npm run test:e2e -- --project=audit` | 56 isolated scenarios in [e2e/audit](../e2e/audit) |
+| `npm run test:e2e -- --project=audit` | 57 isolated scenarios in [e2e/audit](../e2e/audit) |
 | `npm run test:e2e -- --list` | List every case without opening a browser |
 
 The app project uses one worker to serialize tests that share the demo on port 4367. Override the port with `CANTEIRO_TEST_PORT`. Each audit test starts a separate loopback server on a system-assigned port. This lets Playwright run independent cases concurrently without sharing project records. The private servers use temporary data directories and synthetic credentials. No live WhatsApp, Saldo or OpenAI account is required.
@@ -43,7 +43,7 @@ The app project uses one worker to serialize tests that share the demo on port 4
 | [History, materials, handover, attachments, client access, mobile navigation, calendar and portfolio](../e2e/audit/operations.spec.ts) | 9 |
 | [Expenses, change orders and proposal pricing](../e2e/audit/commercial.spec.ts) | 4 |
 | [Assistant shortcuts, Saldo imports and field reports](../e2e/audit/inbox.spec.ts) | 3 |
-| [Unified assistant, verified results, recovery, scheduled reads and mobile editors](../e2e/audit/assistant.spec.ts) | 10 |
+| [Unified assistant, verified results, recovery, scheduled reads and mobile editors](../e2e/audit/assistant.spec.ts) | 11 |
 | [Independent authenticated sessions](../e2e/audit/sessions.spec.ts) | 3 |
 | [Agent investigations, permissions, duplicate requests and scheduling](../e2e/audit/agent-fields.spec.ts) | 7 |
 | [Contract import, client visibility, installment review and private costs](../e2e/audit/contracts.spec.ts) | 3 |

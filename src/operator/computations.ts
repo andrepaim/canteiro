@@ -181,11 +181,11 @@ export function computations(scope: RequestScope, reads: ReturnType<typeof looku
           calls.some((c) => "input" in c && c.id === card.id && c.input.through === intent.through),
       );
     if (scope.purpose === "question" && expected !== "unknown" && !selected.some((card) => card.operation === expected))
-      answer = "Não foi possível confirmar o cálculo solicitado. Confira os registros ou recalcule no modo local.";
+      answer = "Não foi possível confirmar o cálculo solicitado. Confira os registros da obra.";
     else if ((selected.length || scope.purpose === "question") && /\d|R\$|%/.test(answer))
       answer = selected.length
         ? "Confira os valores nos registros da obra."
-        : "Valor não confirmado. Confira os registros no modo local.";
+        : "Valor não confirmado. Confira os registros da obra.";
     if (!selected.length) return { answer };
     const recipe: Recipe = {
       schema: 1,

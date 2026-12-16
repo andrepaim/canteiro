@@ -57,7 +57,7 @@ These are expected cases. The CI evidence step verifies actual execution.
 
 ### AST-001
 
-Direct questions, source search and plan preparation work with no model. The demo and local mode never send unsupported questions or drafts to a provider.
+Direct questions, source search and plan preparation work with no model. Unsupported questions remain private until explicit consent. The demo never contacts providers.
 
 - Transitions · [open](#edge-open), [local](#edge-local), [find](#edge-find), [draft](#edge-draft)
 - Success · [shortcuts](#case-shortcuts), [intents](#case-intents), [privateSearch](#case-privateSearch), [localPlan](#case-localPlan)
@@ -87,9 +87,9 @@ Authorize every section and contributing project under [OPR-001](operator.md#opr
 Run bounded calculations through Pi. A result card must come from a successful computation in this run. A terminal response cannot invent a result or grant permission.
 
 - Transitions · [request](#edge-request), [resume](#edge-resume), [present](#edge-present), [return](#edge-return)
-- Success · [results](#case-results), [budget](#case-budget), [pi](#case-pi)
+- Success · [results](#case-results), [budget](#case-budget), [pi](#case-pi), [routing](#case-routing), [followupRouting](#case-followupRouting)
 - Refusal or recovery · [results](#case-results), [limits](#case-limits), [readOnly](#case-readOnly)
-- Browser · [dueUI](#case-dueUI), [questionUI](#case-questionUI)
+- Browser · [dueUI](#case-dueUI), [questionUI](#case-questionUI), [conversationUI](#case-conversationUI)
 
 ### AST-005
 
@@ -146,10 +146,10 @@ Preserve independent access to [focused investigations](investigations.md#inv-00
 
 - Entry · [src/intelligence/Assistant.tsx](../../src/intelligence/Assistant.tsx) · `GET /api/ai/options` · `GET /api/agent/permissions`
 - Conditions · The server controls the unified interface with CANTEIRO_UNIFIED_ASSISTANT. Pi also requires explicit project access.
-- Outcome · Start locally. Offer AI only when the project permits operator requests.
+- Outcome · Use one conversation and route each question by its content and authorized sources.
 - Failure or recovery · Retain the local workflow if configuration cannot be read. Rollback must remove the new computation tools.
 - Effects · read
-- Interface · Assistente distinguishes local use from Usar IA. The demo never offers a paid request.
+- Interface · Use the same question field and assistant identity for every reply. The demo never offers a paid request.
 
 <a id="edge-local"></a>
 
@@ -160,7 +160,7 @@ Preserve independent access to [focused investigations](investigations.md#inv-00
 - Entry · [src/inbox/local.ts](../../src/inbox/local.ts)
 - Conditions · Use the owner’s current workspace, selected project and business date. No operator grant is needed.
 - Outcome · Calculate deadlines, cash, advances, costs, alerts, materials or progress in the browser.
-- Failure or recovery · An unrecognized question offers local examples. Never escalate it to a paid request.
+- Failure or recovery · An unrecognized question can request consent or offer examples. Never send it without consent.
 - Effects · read, temporary
 - Interface · Assistente → Perguntar shows the result and a link to the underlying records.
 
@@ -179,7 +179,7 @@ Preserve independent access to [focused investigations](investigations.md#inv-00
 
 <a id="edge-request"></a>
 
-### Choose AI and the purpose of this turn
+### Authorize the requested data sharing for this turn
 
 `request` · ready → running · manual · initiated by owner · authorized by owner
 
@@ -371,12 +371,12 @@ Preserve independent access to [focused investigations](investigations.md#inv-00
 
 `return` · answer → ready · manual · initiated by owner · authorized by owner
 
-- Entry · [src/intelligence/Assistant.tsx](../../src/intelligence/Assistant.tsx)
+- Entry · [src/intelligence/Conversation.tsx](../../src/intelligence/Conversation.tsx)
 - Conditions · The same project is open. Computing an answer does not grant further provider access.
-- Outcome · Start locally by default. Only explicit selection and fresh consent can supply context to a new AI turn.
+- Outcome · Show the relevant previous question as removable context. Require fresh consent before sharing it.
 - Failure or recovery · On project switch, discard transient questions, selections and prior context.
 - Effects · temporary
-- Interface · The next question remains local unless the owner chooses AI again.
+- Interface · Keep the input and replies together. No route selector or copy step is required.
 
 <a id="edge-recover"></a>
 
@@ -512,6 +512,9 @@ Preserve independent access to [focused investigations](investigations.md#inv-00
 | <a id="case-pdfConsent"></a>pdfConsent | [tests/operator-extraction.test.ts](../../tests/operator-extraction.test.ts) | requires consent and sends only selected text without tools, file bytes or hidden pages |
 | <a id="case-restore"></a>restore | [tests/spec/contracts.test.ts](../../tests/spec/contracts.test.ts) | restores an applied contract and replay receipt without the pending PDF, grants, link or session |
 | <a id="case-privateUI"></a>privateUI | [e2e/audit/assistant.spec.ts](../../e2e/audit/assistant.spec.ts) | Local questions and source search stay private with Pi disabled |
+| <a id="case-conversationUI"></a>conversationUI | [e2e/audit/assistant.spec.ts](../../e2e/audit/assistant.spec.ts) | One conversation combines a typed deadline, a cash comparison and another direct question |
+| <a id="case-routing"></a>routing | [tests/assistant-conversation.test.ts](../../tests/assistant-conversation.test.ts) | answers typed shortcuts and simple follow-ups without a provider |
+| <a id="case-followupRouting"></a>followupRouting | [tests/assistant-conversation.test.ts](../../tests/assistant-conversation.test.ts) | routes comparisons with only the relevant previous question |
 | <a id="case-dueUI"></a>dueUI | [e2e/audit/assistant.spec.ts](../../e2e/audit/assistant.spec.ts) | Due dates match local facts without revealing ungranted bills |
 | <a id="case-questionUI"></a>questionUI | [e2e/audit/assistant.spec.ts](../../e2e/audit/assistant.spec.ts) | Read-only turns refuse forged proposals and preserve the workspace |
 | <a id="case-editorsUI"></a>editorsUI | [e2e/audit/assistant.spec.ts](../../e2e/audit/assistant.spec.ts) | Assisted previews reopen the correct mobile editors without applying changes |

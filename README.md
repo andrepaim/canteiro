@@ -77,25 +77,25 @@ flowchart TB
 
 ## The agent
 
-### One assistant, two ways to ask
+### Ask a question and keep going
 
-Open **Assistente → Perguntar** on the [unified screen](docs/deployment.md#assistente-unificado). Start in **Local**. Ask *O que vence até sexta?* Canteiro checks open tasks and accounts, including overdue items. It uses the project records already in your browser. You can also search sources and prepare an editable plan with AI switched off.
+Open **Assistente → Perguntar**. Ask *O que vence até sexta?* In this example the assistant finds a task at 15% and an outstanding crane bill of R$ 1.250,00. Open the schedule or the ledger to check the records.
 
-![Local answer for a job in Santos showing a task at 15 percent and a crane bill of R$ 1.250,00.](screenshots/assistant-local.png)
+![The assistant answers a question about Friday deadlines on the Santos job.](screenshots/assistant-local.png)
 
-On a private server, choose **Continuar com IA** to reuse the question. Check the text, selected sources, permitted categories and possible cost. Choose **Só consultar** and authorize this turn. The [embedded Pi runtime](https://pi.dev/) lets the model call the [same calculations](src/application/assistant) through a [permission check](src/operator/computations.ts). Only the question carries over from the local answer. Canteiro returns to local mode after sending.
+Now type *Compare isso com o caixa dos próximos 30 dias.* The assistant understands that “isso” refers to the previous question. The comparison below shows that the crane bill is already included in the forecast. Keep typing in the same field to ask about progress or another topic.
 
-For this example, enable **Calcular prazos** and the task and account reads. Without the account read, Pi sees only tasks. Canteiro labels the answer as partial. With both reads, the verified result shows the same task and bill as the local answer.
+![Two questions in the same conversation, with deadlines and a 30-day cash forecast from a scripted provider.](screenshots/assistant-computed.png)
 
-![Verified calculation from a scripted Pi request with links to the schedule and finance pages.](screenshots/assistant-computed.png)
+**Privacy and permissions.** Common questions use the records in your browser and work with AI disabled. For a question that needs an external provider, the assistant shows what it wants to share and asks for permission. You can remove the previous question or cancel. Earlier answers and attachments stay private unless you explicitly supply them. The [embedded Pi runtime](https://pi.dev/) calls the [same calculations](src/application/assistant) with [project permissions](src/operator/computations.ts). Partial results say what they cover.
 
-Questions cannot change project records. Choose **Usar IA → Preparar alterações** to request a proposal. For a payment, delivery, progress update or follow-up, **Agente da obra** has its own investigation permissions. Import a finding into **Caixa de entrada** and review it separately. Conventional OpenAI features such as answering from selected snippets have separate controls too.
+Questions are read-only. Select **Preparar alterações** to allow a request for changes. Investigating a payment, delivery, progress update or follow-up still requires its own permissions. Import a finding into **Caixa de entrada** and review it separately.
 
 [Portuguese walkthrough](docs/intelligence.md#assistente-unificado) · [Design and rollout](docs/unified-assistant-plan.md) · [Behavior and tests](docs/specs/unified-assistant.md)
 
 ### One request, from proposal to record
 
-On an [agent-enabled private server](#private-setup), open **Integrações → Permissões por ação**. Set **Criar registro privado** to **Pedir aprovação**. Choose **Assistente → Usar IA → Preparar alterações** and ask *Registre no diário que a pintura começou*. Check what will go to the model and authorize the request.
+On an [agent-enabled private server](#private-setup), open **Integrações → Permissões por ação**. Set **Criar registro privado** to **Pedir aprovação**. In **Assistente → Perguntar**, select **Preparar alterações** and ask *Registre no diário que a pintura começou*. Check what will go to the model and authorize the request.
 
 ![The operator proposes a diary entry with Publicar set to Não. The owner can approve, edit or discard it.](screenshots/operator-review.png)
 
