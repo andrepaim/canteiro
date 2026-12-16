@@ -4,6 +4,7 @@
   "testFiles": ["tests/agent-policy.test.ts"],
   "coverageAnalysis": "perTest",
   "concurrency": 2,
+  "thresholds": { "high": 100, "low": 100, "break": 100 },
   "mutate": ["src/agent/schedule.ts"],
   "reporters": ["clear-text", "json"],
   "jsonReporter": {"fileName":"reports/mutation/agent.json"},

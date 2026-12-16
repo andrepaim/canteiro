@@ -211,7 +211,7 @@ Each row is a reviewable change that leaves the application usable. Ship behind 
 | Storage and security | Extend [storage](../tests/storage.test.ts) and [HTTP](../tests/app.test.ts). Race two imports with a manual settlement. Crash before and after commit. Restore a backup. Verify client tokens and other projects cannot access runs, files or actions. |
 | Browser | Extend [integration scenarios](../e2e/connections.spec.ts) with fixture executables and a mocked provider on a private test server. Cover narrow screens, keyboard review, pending states, rejection, corrections, expiry, global pause and portal privacy. |
 
-Follow [the repository checks](development.md#reproduce-the-checks) for implementation changes. Run `npm ci`, install Playwright Chromium as documented, then run `npm run check`, `npm run mutate` and `npm audit --omit=dev`. The current mutation scope covers common utilities and the portal. Add focused policy tests and establish a separate mutation baseline before claiming agent coverage. Keep credentials, personal data and live services out of CI.
+Follow [the repository checks](development.md#reproduce-the-checks) for implementation changes. Run `npm ci`, install Playwright Chromium as documented, then run `npm run check`, `npm run mutate`, `npm run mutate:agent` and `npm audit --omit=dev`. The mutation suites cover common utilities, client visibility and agent scheduling. Keep credentials, personal data and live services out of CI.
 
 ## 8. Release and rollback
 
