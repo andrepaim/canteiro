@@ -53,3 +53,42 @@ test("each page fits narrow and wide screens for active and completed jobs", asy
   }
   expect(errors).toEqual([]);
 });
+
+test("the mobile drawer closes on Escape and restores focus to either opener", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const menu = page.getByRole("navigation", { name: "Navegação principal" });
+  for (const name of ["Abrir menu", "Mais"]) {
+    const opener = page.getByRole("button", { name, exact: true });
+    await opener.press("Enter");
+    await expect(menu).toBeVisible();
+    await expect(page.getByRole("button", { name: "Fechar menu" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+});
+
+test("long client and address tokens wrap on the mobile dashboard", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Minhas obras" }).click();
+  await page.getByRole("button", { name: "Nova obra", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nome da obra").fill("Reforma de teste");
+  const client = "C".repeat(180);
+  const address = "A".repeat(350);
+  await dialog.getByLabel("Cliente").fill(client);
+  await dialog.getByLabel("Endereço").fill(address);
+  await dialog.getByRole("button", { name: "Criar obra" }).click();
+  await expect(page.getByRole("heading", { name: "Reforma de teste" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const value of [client, address]) {
+      const field = page.getByText(value, { exact: true });
+      await expect(field).toBeVisible();
+      expect(await field.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

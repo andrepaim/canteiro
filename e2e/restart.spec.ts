@@ -27,12 +27,12 @@ async function start(dir: string, password: string) {
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 test("password-protected first job survives restart and a client accepts exactly the published proposal", async ({
-  page,
   browser,
 }) => {
   const root = await mkdtemp(join(tmpdir(), "canteiro-e2e-"));
   const password = randomUUID();
   let server = await start(root, password);
+  let page = await browser.newPage();
   const login = async () => {
     await page.goto(server.url);
     await page.getByLabel("Senha").fill(password);
@@ -69,15 +69,103 @@ test("password-protected first job survives restart and a client accepts exactly
     await guest.close();
     await button(page, "Sair").click();
     await expect(page.getByLabel("Senha")).toBeVisible();
+    // Release Chromium’s connections before waiting for graceful server shutdown.
+    await page.close();
     await server.stop();
     server = await start(root, password);
+    page = await browser.newPage();
     await login();
     await expect(page.getByRole("heading", { name: "Reforma do ateliê" })).toBeVisible();
     await button(page, "Orçamento").click();
     await expect(page.getByText("Orçamento original")).toBeVisible();
     await expect(page.locator("main")).toContainText("1.120,00");
   } finally {
+    await page.close();
     await server.stop();
     await rm(root, { recursive: true, force: true });
   }
 });
+
+for (const automation of [false, true]) {
+  test(`settings refresh keeps another session's ${automation ? "pause" : "opening balance"} on save`, async ({
+    browser,
+  }) => {
+    const root = await mkdtemp(join(tmpdir(), "canteiro-settings-"));
+    const password = randomUUID();
+    const server = await start(root, password);
+    const page = await browser.newPage();
+    const other = await browser.newPage();
+    const pause = (p: Page) => p.getByLabel("Pausar todas as buscas agendadas");
+    const balance = (p: Page) => p.getByLabel("Saldo inicial");
+    const retention = (p: Page) => p.getByLabel(/Dias para manter/);
+    const business = (p: Page) => p.getByLabel("Nome da empresa");
+    const save = (p: Page) => button(p, automation ? "Salvar padrões de automação" : "Salvar").click();
+    try {
+      for (const p of [page, other]) {
+        await p.goto(server.url);
+        await p.getByLabel("Senha").fill(password);
+        await button(p, "Entrar").click();
+        await button(p, "Configurações").click();
+        await expect(balance(p)).toBeVisible();
+      }
+      if (automation) {
+        await pause(other).check();
+        await other.getByLabel("Frequência de leitura").selectOption("360");
+        await other.getByLabel("Fotos").uncheck();
+      } else await balance(other).fill("5123,45");
+      await save(other);
+      await expect(other.getByRole("status")).toHaveText("Alterações salvas");
+
+      await button(page, "Atualizar").click();
+      await expect(page.getByRole("status")).toHaveText("Dados atualizados");
+      if (automation) {
+        await expect(pause(page)).toBeChecked();
+        await expect(page.getByLabel("Frequência de leitura")).toHaveValue("360");
+        await expect(page.getByLabel("Fotos")).not.toBeChecked();
+        await retention(page).fill("22");
+      } else {
+        await expect(balance(page)).toHaveValue("5123,45");
+        await business(page).fill("Construtora Azul");
+      }
+      await save(page);
+      await expect(page.getByRole("status")).toHaveText("Alterações salvas");
+
+      // A stale save must also reconcile the server fields before a retry.
+      if (automation) await pause(other).uncheck();
+      else await balance(other).fill("700,25");
+      await save(other);
+      await expect(other.getByRole("alert")).toContainText("A obra mudou");
+      if (automation) {
+        await expect(retention(other)).toHaveValue("22");
+        await expect(pause(other)).not.toBeChecked();
+      } else {
+        await expect(business(other)).toHaveValue("Construtora Azul");
+        await expect(balance(other)).toHaveValue("700,25");
+      }
+      await page.reload();
+      if (automation) {
+        await expect(pause(page)).toBeChecked();
+        await expect(retention(page)).toHaveValue("22");
+      } else {
+        await expect(balance(page)).toHaveValue("5123,45");
+        await expect(business(page)).toHaveValue("Construtora Azul");
+      }
+      await save(other);
+      await expect(other.getByRole("status")).toHaveText("Alterações salvas");
+      await page.reload();
+      if (automation) {
+        await expect(pause(page)).not.toBeChecked();
+        await expect(retention(page)).toHaveValue("22");
+        await expect(page.getByLabel("Frequência de leitura")).toHaveValue("360");
+        await expect(page.getByLabel("Fotos")).not.toBeChecked();
+      } else {
+        await expect(balance(page)).toHaveValue("700,25");
+        await expect(business(page)).toHaveValue("Construtora Azul");
+      }
+    } finally {
+      await Promise.all([page.close(), other.close()]);
+      await server.stop();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}

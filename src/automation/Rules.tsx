@@ -40,7 +40,20 @@ function Types({ value, set }: { value: Rules["kinds"]; set: (n: Rules["kinds"])
 }
 
 export function AutomationDefaults({ workspace: w, send }: Pick<ModuleProps, "workspace" | "send">) {
-  const [d, set] = useState(w.defaults ?? initial);
+  const defaults = w.defaults ?? initial;
+  const [previous, remember] = useState(defaults);
+  const [d, set] = useState(defaults);
+  // A manual refresh or a 409 can advance the workspace revision while this form is open.
+  // Replace changed server fields before saving again, preserving unrelated edits.
+  if (previous !== defaults) {
+    remember(defaults);
+    set({
+      paused: previous.paused === defaults.paused ? d.paused : defaults.paused,
+      retention: previous.retention === defaults.retention ? d.retention : defaults.retention,
+      interval: previous.interval === defaults.interval ? d.interval : defaults.interval,
+      kinds: previous.kinds.join() === defaults.kinds.join() ? d.kinds : defaults.kinds,
+    });
+  }
   return (
     <section className="card stack auto-panel">
       <h2>Automação da empresa</h2>

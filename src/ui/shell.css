@@ -183,6 +183,7 @@
   align-items: center;
 }
 .meta {
+  overflow-wrap: anywhere;
   gap: 6px 15px;
   margin-top: 9px;
   color: var(--muted);
@@ -195,6 +196,7 @@
   gap: 6px;
 }
 .meta svg {
+  flex-shrink: 0;
   width: 15px;
   height: 15px;
 }

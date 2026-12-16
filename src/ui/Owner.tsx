@@ -166,6 +166,25 @@ export function Owner({
     [error, fail] = useState(""),
     [saved, notify] = useState("");
   const busy = useRef(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  function showDrawer(button: HTMLButtonElement) {
+    opener.current = button;
+    open(true);
+  }
+  useEffect(() => {
+    if (!drawer) return;
+    const trigger = opener.current;
+    closeButton.current?.focus();
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) open(false);
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [drawer]);
   const count = p ? pending(p) : 0;
   useEffect(() => {
     document.title = [menu[page][0], p?.name, "Canteiro"].filter(Boolean).join(" · ");
@@ -286,7 +305,7 @@ export function Owner({
       <aside className={"sidebar " + (drawer ? "shown" : "")}>
         <div className="row">
           <Brand />
-          <button className="mobile-only" aria-label="Fechar menu" onClick={() => open(false)}>
+          <button ref={closeButton} className="mobile-only" aria-label="Fechar menu" onClick={() => open(false)}>
             <X />
           </button>
         </div>
@@ -314,7 +333,12 @@ export function Owner({
       <div className="workspace">
         <header className="app-top">
           <div className="crumb">
-            <button className="mobile-only" aria-label="Abrir menu" onClick={() => open(true)}>
+            <button
+              className="mobile-only"
+              aria-label="Abrir menu"
+              aria-expanded={drawer}
+              onClick={(e) => showDrawer(e.currentTarget)}
+            >
               <Menu />
             </button>
             <button className="desktop-only" onClick={() => go("portfolio")}>
@@ -372,7 +396,7 @@ export function Owner({
             {button("plan", "Plano")}
             {button("diary", "Diário")}
             {button("finance", "Caixa")}
-            <button onClick={() => open(true)}>
+            <button aria-expanded={drawer} onClick={(e) => showDrawer(e.currentTarget)}>
               <Menu size={18} />
               Mais
             </button>

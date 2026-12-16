@@ -375,11 +375,13 @@ export function Settings({ state, send }: { state: State; send: Send }) {
           }
         }}
       >
+        {/* Refresh each input when its saved value changes, keeping edits to the other field. */}
         <Field label="Nome da empresa" hint="Mudar o nome exige republicar propostas em análise.">
-          <input name="business" maxLength={180} required defaultValue={w.business} />
+          <input key={w.business} name="business" maxLength={180} required defaultValue={w.business} />
         </Field>
         <Field label="Saldo inicial (R$)" hint="Antes de todos os lançamentos das obras.">
           <input
+            key={w.opening}
             name="opening"
             required
             inputMode="decimal"
