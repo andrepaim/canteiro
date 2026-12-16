@@ -1,21 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { capabilities } from "../src/operator/registry.ts";
-import { buildApp } from "../src/server/app.ts";
+import { inventory } from "./inventory.ts";
 
-const routes: string[] = [];
-const app = await buildApp({
-  demo: true,
-  file: ":memory:",
-  password: "",
-  onRoute(method, path) {
-    routes.push(method + " " + path);
-  },
-});
-try {
-  await app.ready();
-} finally {
-  await app.close();
-}
+const { routes, capabilities } = await inventory();
 
 const lines = [
   "# Operator registry",
