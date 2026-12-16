@@ -17,13 +17,20 @@ export function Enquiry(props: Props) {
         <MessageSquareText />
         Criar a partir de conversa
       </button>
-      {visible && <Editor {...props} close={() => toggle(false)} />}
+      {visible && <EnquiryEditor {...props} close={() => toggle(false)} />}
     </>
   );
 }
-function Editor({ today, go, send, workspace, close }: Props & { close: () => void }) {
+export function EnquiryEditor({
+  today,
+  go,
+  send,
+  workspace,
+  close,
+  initial = "",
+}: Props & { close: () => void; initial?: string }) {
   const [opts, setup] = useState<Options>();
-  const [source, setSource] = useState("");
+  const [source, setSource] = useState(initial);
   const [readChat, setRead] = useState(false);
   const [chat, select] = useState("");
   const [from, start] = useState(shift(today, -6)),
@@ -34,7 +41,7 @@ function Editor({ today, go, send, workspace, close }: Props & { close: () => vo
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   const [consent, allow] = useState(false);
-  const [lead, preview] = useState<Lead>();
+  const [lead, preview] = useState<Lead | undefined>(() => (initial ? localEnquiry(initial) : undefined));
   useEffect(() => {
     api<Options>("settings")
       .then(setup)

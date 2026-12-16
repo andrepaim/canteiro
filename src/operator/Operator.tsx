@@ -18,7 +18,7 @@ export type Composer = {
   edit: (text: string) => void;
   resume: (text: string) => void;
   submitted: (text: string) => void;
-  review: (card: ResultCard) => void;
+  review: (draftId: string, card: ResultCard) => void;
 };
 type Props = ModuleProps & { refresh: () => Promise<void> };
 const status: Record<Draft["status"], string> = {
@@ -30,6 +30,15 @@ const status: Record<Draft["status"], string> = {
   failed: "Falha",
   stale: "Desatualizado",
   cancelled: "Cancelado",
+};
+const editors: Record<string, string> = {
+  draftPlan: "Revisar plano",
+  estimatePlan: "Revisar plano",
+  delayPreview: "Revisar atraso",
+  diaryPreview: "Preparar diário privado",
+  weeklyReport: "Revisar mensagem semanal",
+  scopePreview: "Revisar escopo",
+  enquiryPreview: "Revisar orçamento",
 };
 const labels: Record<string, string> = {
   name: "Nome",
@@ -274,9 +283,9 @@ function Result({
             </ul>
             {card.more && <small>Resultado limitado. Abra os registros para conferir todos os itens.</small>}
             <div className="actions">
-              {card.plan && composer && (
-                <button type="button" className="btn primary" onClick={() => composer.review(card)}>
-                  Revisar plano
+              {editors[card.operation] && composer && (
+                <button type="button" className="btn primary" onClick={() => composer.review(draft.id, card)}>
+                  {editors[card.operation]}
                 </button>
               )}
               {Array.from(new Set(card.pages?.length ? card.pages : [card.page])).map((page) => (
@@ -424,6 +433,15 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
   // A transport error does not establish whether the server started a paid run.
   // Reconcile by key and only reuse that key on an explicit retry.
   const pending = useRef<{ signature: string; key: string } | undefined>(undefined);
+  // A slow acknowledgement must not clear a newer question or a local
+  // input entered while the request was in flight.
+  const current = useRef(true);
+  useEffect(() => {
+    current.current = true;
+    return () => {
+      current.current = false;
+    };
+  }, []);
   const goal = input.trim();
   const signature = JSON.stringify([goal, refs, purpose, workspace.revision, view.version]);
   async function submit() {
@@ -433,9 +451,11 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
     const key = pending.current?.signature === signature ? pending.current.key : crypto.randomUUID();
     function done() {
       pending.current = undefined;
-      set("");
-      select([]);
-      composer?.submitted(goal);
+      if (current.current) {
+        if (composer) composer.submitted(goal);
+        else set("");
+        select([]);
+      }
       reload();
     }
     try {
@@ -651,7 +671,7 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { compos
 }
 
 export function useOperator(props: Props, enabled = true) {
-  const { project, workspace, refresh } = props;
+  const { project, workspace, refresh, today } = props;
   const [view, update] = useState<OperatorView>(),
     [revision, bump] = useState(0),
     [error, fail] = useState("");
@@ -666,13 +686,17 @@ export function useOperator(props: Props, enabled = true) {
       window.clearTimeout(timer);
       timer = window.setTimeout(sync, 60_000 - (instant % 60_000));
     }
+    function resume() {
+      sync();
+      if (!document.hidden && view?.unified) bump((v) => v + 1);
+    }
     sync();
-    document.addEventListener("visibilitychange", sync);
+    document.addEventListener("visibilitychange", resume);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", sync);
+      document.removeEventListener("visibilitychange", resume);
     };
-  }, [view?.available]);
+  }, [view?.available, view?.unified]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-fetch when the workspace or local actions change.
   useEffect(() => {
     if (!enabled) return;
@@ -696,7 +720,7 @@ export function useOperator(props: Props, enabled = true) {
       closed = true;
       window.clearTimeout(timer);
     };
-  }, [project.id, workspace.revision, revision, enabled]);
+  }, [project.id, workspace.revision, revision, enabled, today]);
   return { view, update, now, error, reload };
 }
 export function Operator(props: Props) {
@@ -727,7 +751,7 @@ export function OperatorPanel({
             : "Pedidos com IA"
           : "Operador da obra";
   return (
-    <details className="card op" open={page === "assistant" || (page === "inbox" && count > 0)}>
+    <details key={composer?.turn} className="card op" open={page === "assistant" || (page === "inbox" && count > 0)}>
       <summary>
         {settings ? <ShieldCheck size={18} /> : <Sparkles size={18} />} {title} · {project.name}
         {count > 0 && <Badge tone="warn">{count} para revisar</Badge>}

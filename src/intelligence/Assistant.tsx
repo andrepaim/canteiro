@@ -11,6 +11,7 @@ import { EvidenceQuestions } from "./EvidenceQuestions.tsx";
 import { api, Currency, Dictation, explain, NumberInput, type Props, Text } from "./fields.tsx";
 import { records } from "./insights.ts";
 import { answer, estimate, type Intent, identify, localDraft, shortcuts } from "./local.ts";
+import { PreviewEditor } from "./PreviewEditor.tsx";
 import type { Draft } from "./schema.ts";
 
 type AssistantProps = Props & {
@@ -23,13 +24,21 @@ type Mode = "local" | "ai" | "plan";
 
 export function Assistant(props: AssistantProps) {
   const { project, demo, options, questions, go } = props;
-  const unified = !!options.unified;
   const state = useOperator(props, !demo);
+  const unified = !!(options.unified || state.view?.unified);
   const [question, setQuestion] = useState(unified ? (questions[0] ?? "") : "");
   const [mode, choose] = useState<Mode>(!question && !project.planning.phases.length ? "plan" : "local");
-  const [handoff, open] = useState<ResultCard>();
+  // Card IDs are scoped to a single request. Recheck the current response
+  // instead of keeping any card contents after expiry or a workspace change.
+  const [selection, open] = useState<{ draftId: string; cardId: string }>();
+  const selected =
+    selection &&
+    state.view?.drafts.find(
+      (d) => d.id === selection.draftId && !d.staleCards && d.revision === props.workspace.revision,
+    );
+  const handoff = selected?.cards?.find((c) => c.id === selection?.cardId);
   const [turn, nextTurn] = useState(0);
-  const canAsk = unified && state.view?.available && state.view.unified;
+  const canAsk = unified && state.view?.available && state.view.unified && state.view.configured;
   const ai = canAsk && mode === "ai";
   function remember(text: string) {
     if (unified) props.remember(text);
@@ -56,8 +65,9 @@ export function Assistant(props: AssistantProps) {
       setQuestion("");
       choose("local");
     },
-    review: (card) => {
-      open(card);
+    review: (draftId, card) => {
+      open({ draftId, cardId: card.id });
+      if (!card.plan) return;
       choose("plan");
       window.requestAnimationFrame(() => document.querySelector("main h1")?.scrollIntoView({ block: "center" }));
     },
@@ -74,9 +84,9 @@ export function Assistant(props: AssistantProps) {
       <div className="tabs">
         <button
           type="button"
-          aria-pressed={mode === "local"}
-          className={mode === "local" ? "active" : ""}
-          onClick={() => choose("local")}
+          aria-pressed={mode !== "plan"}
+          className={mode !== "plan" ? "active" : ""}
+          onClick={() => choose(ai ? "ai" : "local")}
         >
           <MessageCircle size={16} /> Perguntar
         </button>
@@ -84,7 +94,10 @@ export function Assistant(props: AssistantProps) {
           type="button"
           aria-pressed={mode === "plan"}
           className={mode === "plan" ? "active" : ""}
-          onClick={() => choose("plan")}
+          onClick={() => {
+            open(undefined);
+            choose("plan");
+          }}
         >
           <ClipboardList size={16} /> Criar plano
         </button>
@@ -120,14 +133,20 @@ export function Assistant(props: AssistantProps) {
                   ? "Perguntas locais não usam créditos."
                   : state.error
                     ? "Não foi possível verificar a IA. O modo local continua disponível."
-                    : state.view
-                      ? "Operador desativado. As perguntas locais continuam disponíveis."
-                      : "Verificando disponibilidade da IA…"}
+                    : state.view?.available && !state.view.configured
+                      ? "Conecte um modelo em Integrações para usar a IA."
+                      : state.view
+                        ? "Operador desativado. As perguntas locais continuam disponíveis."
+                        : "Verificando disponibilidade da IA…"}
           </small>
         </div>
       )}
       {mode === "plan" ? (
-        <Plan {...props} key={handoff?.id} handoff={handoff} />
+        <Plan
+          {...props}
+          key={handoff?.plan ? selected?.id + ":" + handoff.id : "local"}
+          handoff={handoff?.plan ? handoff : undefined}
+        />
       ) : (
         !ai && (
           <Questions
@@ -138,6 +157,9 @@ export function Assistant(props: AssistantProps) {
             ask={canAsk ? openAIComposer : undefined}
           />
         )
+      )}
+      {handoff && selected && !handoff.plan && (
+        <PreviewEditor {...props} card={handoff} goal={selected.goal} close={() => open(undefined)} />
       )}
       {unified && questions.length > 0 && mode !== "plan" && (
         <details className="assistant-recent card">

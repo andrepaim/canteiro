@@ -108,11 +108,11 @@ export function Briefing({ project: p, go, today }: ModuleProps) {
   );
 }
 
-export function WeeklyDraft({ report, today }: { report: Portal; today: string }) {
+export function WeeklyDraft({ report, today, expanded }: { report: Portal; today: string; expanded?: boolean }) {
   const [text, edit] = useState(() => weekly(report, today));
   const [status, notify] = useState("");
   return (
-    <details className="card no-print">
+    <details className="card no-print" open={expanded}>
       <summary>Mensagem semanal para o WhatsApp</summary>
       <div className="stack">
         <p>
