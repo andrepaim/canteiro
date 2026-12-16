@@ -671,8 +671,7 @@ export function Permissions(props: PanelProps) {
     setSelected(next);
   }
   const [notice, tell] = useState("");
-  const catalog = capabilities.filter((cap) => view.unified || !cap.calculation);
-  const rows = catalog
+  const rows = capabilities
     .map((cap) => {
       const activity = view.activity.find((a) => a.key === cap.key);
       const pending = view.drafts.some((d) => d.status === "review" && d.operations.some((o) => o.key === cap.key));
@@ -739,7 +738,7 @@ export function Permissions(props: PanelProps) {
         </p>
       )}
       <small>
-        {project.name} · {rows.length} de {catalog.length} ações
+        {project.name} · {rows.length} de {capabilities.length} ações
       </small>
       {Object.entries({ ...groups, internal: "Funcionamento do sistema" }).map(([page, label]) => {
         const items = rows.filter((r) => r.group === page);

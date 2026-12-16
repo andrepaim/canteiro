@@ -36,7 +36,6 @@ async function withAssistant(
     password,
     preload: "./e2e/assistant-provider.ts",
     env: {
-      CANTEIRO_UNIFIED_ASSISTANT: "1",
       CANTEIRO_AGENT: mode === "disabled" || mode === "conventional" ? "0" : "1",
       ...(mode !== "disabled" ? { CANTEIRO_OPENAI_KEY: "fixture-only", CANTEIRO_OPENAI_MODEL: "fixture-model" } : {}),
       ...(scheduled ? { CANTEIRO_AGENT_SCHEDULED: "1", CANTEIRO_WACLI: "1", HOME: dir, PATH: dir } : {}),
@@ -67,7 +66,7 @@ test("Local questions and source search stay private with Pi disabled", async ({
     });
     await page.setViewportSize({ width: 360, height: 820 });
     await page.goto(`${host}/#obra/${setup.project().id}/assistant`);
-    await page.locator("main .tabs").getByRole("button", { name: "Perguntar" }).click();
+    await expect(page.getByLabel("Pergunta sobre a obra")).toBeVisible();
     const question = page.getByLabel("Pergunta sobre a obra");
     await question.fill("Choveu ontem?");
     await question.press("Enter");
@@ -245,7 +244,7 @@ test("A calculated plan opens the local editor and only an owner can apply it", 
     await readings(setup, ["assistant.draftPlan.read"]);
     const before = (await setup.current()).workspace;
     await page.goto(`${host}/#obra/${setup.project().id}/assistant`);
-    await page.locator("main .tabs").getByRole("button", { name: "Perguntar" }).click();
+    await expect(page.getByLabel("Pergunta sobre a obra")).toBeVisible();
     await sendQuestion(page, "Pintar 36 m² de parede na sala e trocar 3 tomadas");
     await button(page, "Revisar plano").click();
     await expect(page.getByRole("heading", { name: "Revise o plano sugerido" })).toBeVisible();

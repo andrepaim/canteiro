@@ -100,7 +100,7 @@ For a first trial, follow the [pilot checklist](usage.md#piloto). Only use inven
 
 ## Unified assistant
 
-Set `CANTEIRO_UNIFIED_ASSISTANT=1` before starting the server. Follow the [deployment and rollback guide](deployment.md#assistente-unificado). A local question needs no provider. For a manual Pi turn, also enable the agent, configure a provider and grant only the required reads on the selected project.
+The [assistant](deployment.md#assistente-unificado) opens the same conversation in demo and private installations. A local question needs no provider. For a manual Pi turn, enable the agent, configure a provider and grant only the required reads on the selected project.
 
 The [browser adapter](../src/application/assistant/owner.ts) and [Pi computations](../src/operator/computations.ts) use shared calculation functions. To add a computation, declare its sections and prerequisites in [calculationGrants](../src/operator/calculationGrants.ts), implement a strict input schema and an authorized projection, and register the handler. Keep numerical output in the trusted result card. The server reconstructs cards from validated calls when the business day, revision and permissions still match. Never treat a result ID as evidence of a payment or as authority for a write.
 

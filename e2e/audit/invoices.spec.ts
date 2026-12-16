@@ -141,15 +141,17 @@ test("Finance permissions · isolate bank evidence from accounts, payments and s
     }
     async function ask(bank: boolean) {
       await page.goto(`${base}assistant`);
-      await panel.getByLabel("O que deseja fazer nesta obra?").fill(bank ? "Confira o movimento" : "Confira as contas");
-      await panel.getByText(/Evidências deste pedido/).click();
-      const item = panel.getByLabel(/PIX privado 3000/);
+      const chat = page.getByRole("region", { name: "Conversa com o assistente" });
+      await chat.getByLabel("Pergunta sobre a obra").fill(bank ? "Confira o movimento" : "Confira as contas");
+      await expect(chat.getByLabel("Preparar alterações")).not.toBeChecked();
+      await chat.getByText(/Evidências deste pedido/).click();
+      const item = chat.getByLabel(/PIX privado 3000/);
       if (bank) await item.check();
       else await expect(item).toBeDisabled();
-      await expect(panel.getByLabel(/NF-privada/)).toBeDisabled();
-      await panel.getByLabel(/Autorizo enviar este pedido/).check();
-      await panel.getByRole("button", { name: "Enviar pedido" }).click();
-      await expect(panel.getByText("Consulta concluída")).toHaveCount(bank ? 2 : 1);
+      await expect(chat.getByLabel(/NF-privada/)).toBeDisabled();
+      await chat.getByRole("button", { name: "Enviar", exact: true }).click();
+      await chat.getByRole("button", { name: "Autorizar envio" }).click();
+      await expect(chat.getByText("Consulta concluída")).toHaveCount(bank ? 2 : 1);
       const body = await readFile(join(dir, "request.json"), "utf8");
       expect(body).not.toMatch(/bank-secret-|Loja de Tintas|PIX privado|NF-privada/);
       const { input } = JSON.parse(body);

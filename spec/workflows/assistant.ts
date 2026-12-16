@@ -85,11 +85,9 @@ export const assistant: Workflow = {
       capabilities: [],
       routes: ["GET /api/ai/options", "GET /api/agent/permissions"],
       handler: composer,
-      guard:
-        "The server controls the unified interface with CANTEIRO_UNIFIED_ASSISTANT. Pi also requires explicit project access.",
+      guard: "The owner has a project open. Pi requires separate server configuration and explicit project access.",
       outcome: "Use one conversation and route each question by its content and authorized sources.",
-      failure:
-        "Retain the local workflow if configuration cannot be read. Rollback must remove the new computation tools.",
+      failure: "Keep direct questions available if the operator is disabled or configuration cannot be read.",
       effects: ["read"],
       ui: "Use the same question field and assistant identity for every reply. The demo never offers a paid request.",
     },
@@ -422,7 +420,7 @@ export const assistant: Workflow = {
       rule: "Direct questions, source search and plan preparation work with no model. Unsupported questions remain private until explicit consent. The demo never contacts providers.",
       transitions: ["open", "local", "find", "draft"],
       success: ["shortcuts", "intents", "privateSearch", "localPlan"],
-      rejection: ["privateSearch", "boundaries", "rollback"],
+      rejection: ["privateSearch", "boundaries", "restartScope"],
       browser: ["privateUI", "shortcutsUI", "localPlanUI"],
     },
     {
@@ -445,7 +443,7 @@ export const assistant: Workflow = {
         "comparison",
         "progress",
         "alerts",
-        "rollback",
+        "restartScope",
         "invalidPreview",
         "prerequisites",
         "projects",
@@ -481,7 +479,7 @@ export const assistant: Workflow = {
       rule: "Check the original request before retrying. A cancellation, restart, project change, lost grant or obsolete revision must not expose stale facts or cause an implicit resubmission.",
       transitions: ["return", "recover"],
       success: ["reload", "stage", "interruption"],
-      rejection: ["reload", "cancel", "interruption", "revocation", "rollback", "restore"],
+      rejection: ["reload", "cancel", "interruption", "revocation", "restartScope", "restore"],
       browser: ["recoveryUI", "actionUI", "reviewUI", "isolationUI"],
     },
     {
@@ -549,7 +547,7 @@ export const assistant: Workflow = {
     budget: [tools, "fits the complete tool catalog within the provider budget"],
     reload: [runtime, "revalidates deadlines on reload and hides results after revocation"],
     revocation: [runtime, "stops revoked calculations without retry or mutation"],
-    rollback: [runtime, "disables tools on rollback and protects other projects"],
+    restartScope: [runtime, "preserves granted calculations on restart and protects other projects"],
     pi: [
       "tests/agent-runtime.test.ts",
       "dispatches real Pi tools, correlates only completed calls, and stops after submission",

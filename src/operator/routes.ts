@@ -10,7 +10,6 @@ import { label, shift } from "../domain/common.ts";
 import type { Project, Workspace } from "../domain/types.ts";
 import { Refusal } from "../server/storage.ts";
 import { canCommit, canDelegate } from "./authorization.ts";
-import { calculationGrants } from "./calculationGrants.ts";
 import { type RequestScope, rehydrate } from "./computations.ts";
 import { contracts } from "./contractStorage.ts";
 import { executeBatch, operationSchema, prepareBatch } from "./execute.ts";
@@ -54,7 +53,6 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
   const imports = contracts(db.sql, time);
   const active = new Map<string, { project: string; controller: AbortController; done: Promise<void> }>();
   let closed = false;
-  const unified = () => process.env.CANTEIRO_UNIFIED_ASSISTANT === "1";
   const available = () => !closed && !d.demo && process.env.CANTEIRO_AGENT === "1";
   const scheduledAvailable = () => available() && process.env.CANTEIRO_AGENT_SCHEDULED === "1";
   const now = () => new Date(time()).toISOString();
@@ -97,10 +95,6 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     cleanup(w);
     for (const p of w.projects) {
       const current = settings(p);
-      if (!unified() && calculationGrants.some((c) => current.rules[c.key])) {
-        for (const c of calculationGrants) delete current.rules[c.key];
-        reset(p.id, current, "Assistente unificado desligado. Autorize os cálculos novamente.", "operator.settings");
-      }
       if (!scheduledAvailable() && Object.values(current.rules).some((r) => r.scheduled)) {
         for (const rule of Object.values(current.rules)) delete rule.scheduled;
         reset(p.id, current, "Agendamento desligado no servidor. Autorize a rotina novamente.", "operator.settings");
@@ -112,7 +106,6 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     const enabled = available();
     const s = enabled ? settings(p) : store.settings(id);
     return {
-      unified: unified(),
       available: enabled,
       configured: enabled && d.options().model,
       scheduledAvailable: scheduledAvailable(),
@@ -158,7 +151,6 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     const { key } = z.object({ key: label }).parse(req.params);
     const { projectId, version: v, rule } = update.extend({ rule: ruleSchema }).parse(req.body);
     return configure(projectId, v, key, (s) => {
-      if (!unified() && calculationGrants.some((c) => c.key === key)) throw denied();
       const valid = validateRule(key, rule);
       if (valid.scheduled && !scheduledAvailable()) throw denied();
       s.rules[key] = valid;
@@ -209,7 +201,6 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
   });
 
   function authorize(w: Workspace, row: Draft, session: string) {
-    if (row.purpose && !unified()) throw stale();
     const p = current(row.projectId, w),
       s = settings(p);
     s.rules = effectiveRules(s.rules, time());
@@ -258,12 +249,12 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
           other = settings(current(id, w));
         return { id, version: other.version, rules: effectiveRules(other.rules, time()) };
       });
-    const enabled = unified() && (!!row.purpose || row.scheduled);
+    // Preserve existing recipe fingerprints and the scope of older callers.
+    const scoped = !!row.purpose || row.scheduled;
     return {
-      unified: enabled,
       purpose: row.purpose,
       otherRules: new Map(targets.map((t) => [t.id, t.rules])),
-      binding: digest([enabled, row.projectId, row.revision, row.version, s.rules, targets]),
+      binding: digest([scoped, row.projectId, row.revision, row.version, s.rules, targets]),
     };
   }
   function context(row: Draft, w: Workspace, s: Settings): RequestScope {
@@ -453,8 +444,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     if (
       !capabilities.some(
         (c) =>
-          (!c.calculation || (unified() && (input.purpose || scheduled))) &&
-          permission(c.key, s.rules, today(), scheduled) !== "off",
+          (!c.calculation || input.purpose || scheduled) && permission(c.key, s.rules, today(), scheduled) !== "off",
       )
     )
       throw denied();
@@ -540,7 +530,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
       s.paused ||
       !capabilities.some(
         (c) =>
-          (unified() && c.calculation && permission(c.key, rules, today(), true) === "read") ||
+          (c.calculation && permission(c.key, rules, today(), true) === "read") ||
           ["auto", "review"].includes(permission(c.key, rules, today(), true)),
       )
     )

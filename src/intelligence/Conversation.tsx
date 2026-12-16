@@ -14,7 +14,6 @@ const previousQuestion = "\n\nPergunta anterior: ";
 
 type Turn = { id: string; question: string; intent: Intent; revision: number; date: string } | { id: string };
 type ConversationProps = Props & {
-  unified: boolean;
   state: ReturnType<typeof useOperator>;
   remember: (text: string) => void;
   questions: string[];
@@ -23,9 +22,9 @@ type ConversationProps = Props & {
 };
 
 export function Conversation(props: ConversationProps) {
-  const { state, unified, project, workspace, today, questions, go, reviewCard } = props;
+  const { state, project, workspace, today, questions, go, reviewCard } = props;
   const { update, reload, now } = state;
-  const view = unified && state.view?.unified && state.view.available ? state.view : undefined;
+  const view = state.view?.available ? state.view : undefined;
   const { submit, busy, error } = useSubmission({ project, workspace, view, reload });
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, write] = useState("");
@@ -101,7 +100,7 @@ export function Conversation(props: ConversationProps) {
   }
   function append(turn: Turn, question: string) {
     setTurns((current) => [...current, turn].slice(-10));
-    if (unified) props.remember(question.split(previousQuestion)[0]);
+    props.remember(question.split(previousQuestion)[0]);
     reset();
     window.requestAnimationFrame(() => {
       field.current?.focus({ preventScroll: true });
@@ -345,7 +344,7 @@ export function Conversation(props: ConversationProps) {
         </form>
       </section>
       <EvidenceQuestions {...props} list={sources} key={workspace.revision + ":" + search} question={search} />
-      {unified && questions.length > 0 && (
+      {questions.length > 0 && (
         <details className="assistant-recent card">
           <summary>Últimas perguntas nesta aba</summary>
           <div className="stack">

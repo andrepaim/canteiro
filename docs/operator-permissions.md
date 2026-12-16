@@ -8,7 +8,7 @@ The matrix specifies the policy targets. The [generated registry](operator-regis
 
 ## Assistant calculations
 
-With the [unified screen](deployment.md#assistente-unificado) enabled, each of the 18 `assistant.<operation>.read` grants controls one Pi calculation. All start disabled. The existing `assistant.read` only exposes its previous information. It cannot authorize calculations. Granting a calculation does not grant its underlying records.
+In the [assistant](deployment.md#assistente-unificado), each of the 18 `assistant.<operation>.read` grants controls one Pi calculation. All start disabled. The existing `assistant.read` only exposes its previous information. It cannot authorize calculations. Granting a calculation does not grant its underlying records.
 
 For example, enable `assistant.due.read` and `tasks.read` for deadlines on tasks. Add `bills.read` to include accounts. The [registry](operator-registry.md) lists each section and its prerequisites. A scheduled run needs scheduled permission on each contributing read, including the source. Owner calculations in the browser remain available independently.
 

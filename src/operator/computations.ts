@@ -12,7 +12,6 @@ import type { Purpose, Recipe, ResultCard } from "./types.ts";
 
 export type RequestScope = OperatorScope & {
   goal: string;
-  unified?: boolean;
   purpose?: Purpose;
   otherRules?: Map<string, Rules>;
   binding?: string;
@@ -32,7 +31,7 @@ function permitted(scope: RequestScope) {
   const enabled = (key: string) => permission(key, rules, today, scheduled) === "read";
   const targets = refs.filter((ref) => ref.startsWith("project:")).map((ref) => ref.slice(8));
   const available = new Map<string, { handler: Computation; sections: string[]; count: number }>();
-  if (!scope.unified || (scheduled && (!refs.length || targets.length))) return available;
+  if (scheduled ? !refs.length || targets.length : !scope.purpose) return available;
   for (const cap of calculationGrants) {
     const config = cap.calculation;
     if (!config || !enabled(cap.key) || !Object.hasOwn(handlers, config.operation)) continue;
@@ -200,8 +199,7 @@ export function computations(scope: RequestScope, reads: ReturnType<typeof looku
 }
 
 export function rehydrate(scope: RequestScope, recipe: Recipe) {
-  if (!scope.unified || recipe.schema !== 1 || scope.today !== recipe.day || scope.binding !== recipe.scope)
-    throw blocked();
+  if (recipe.schema !== 1 || scope.today !== recipe.day || scope.binding !== recipe.scope) throw blocked();
   const runner = computations(scope, lookups(scope));
   for (const call of recipe.calls) {
     if ("lookup" in call) runner.consult(call.lookup, call.offset);

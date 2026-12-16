@@ -9,7 +9,6 @@ export type Options = {
   voice?: boolean;
   usingPlan?: boolean;
   demo?: boolean;
-  unified?: boolean;
   WhatsApp: boolean;
   Saldo: boolean;
   model: boolean;

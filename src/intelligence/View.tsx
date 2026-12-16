@@ -9,6 +9,7 @@ export function View(
   props: ModuleProps & {
     refresh: () => Promise<void>;
     demo: boolean;
+    startWithPlan: boolean;
     remember: (q: string) => void;
     questions: string[];
   },

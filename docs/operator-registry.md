@@ -6,7 +6,7 @@ Generated with `npm run inventory`. Edit the [registry](../src/operator/registry
 
 All optional grants start disabled. The table gives the highest permitted level for each capability. See the [conditions](operator-permissions.md) and [owner guide](operador.md). A blank command indicates a query, specialized handler or handoff. The model can only request typed lookups, calculations and proposals.
 
-For calculations with named sections, enable at least one section. Each section requires all of its listed reads. Calculations are available only when the unified assistant is enabled.
+For calculations with named sections, enable at least one section. Each section requires all of its listed reads. The assistant is available by default. Pi calculations still require explicit grants.
 
 | Key | Screen | Action | Ceiling | Owner command | Required reads | Available settings |
 | --- | --- | --- | --- | --- | --- | --- |

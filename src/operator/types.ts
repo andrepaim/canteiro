@@ -54,7 +54,6 @@ export type Draft = {
   contractIds?: string[];
 };
 export type OperatorView = {
-  unified?: boolean;
   available: boolean;
   configured: boolean;
   scheduledAvailable: boolean;

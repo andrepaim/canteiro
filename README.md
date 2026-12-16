@@ -28,14 +28,14 @@ git clone https://github.com/andrepaim/canteiro.git
 cd canteiro
 npm ci
 npm run build
-CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo
+npm run demo
 ```
 
 Open [127.0.0.1:4331](http://127.0.0.1:4331) and try a decision from both sides.
 
 1. In **Reforma em Pinheiros**, open **Área do cliente → Gerar link → Abrir como cliente**.
 2. For *Nicho iluminado no banheiro*, choose **Aprovar → Confirmar decisão**. Refresh the contractor tab. The change adds **R$ 2.850,00** and **three days**. The contract total rises from R$ 130.271,40 to R$ 133.121,40.
-3. Open **Assistente → Perguntar** and ask *O que vence até sexta?* Canteiro calculates the answer in your browser. The demo command above enables the optional unified screen. Use plain `npm run demo` for the previous layout.
+3. Open **Assistente → Perguntar** and ask *O que vence até sexta?* Canteiro calculates the answer in your browser. Continue in the same conversation to ask about cash flow or project progress.
 
 <details>
 <summary><strong>Starting a job without a contract?</strong></summary>
@@ -191,7 +191,7 @@ After building, stop the demo and run `npm start`. Open [127.0.0.1:4330](http://
 
 - **WhatsApp and Saldo.** Install the corresponding `wacli` and `saldo` tools. [Pair the phone, connect the account and choose sources](docs/intelligence.md#conectar-a-empresa-e-selecionar-fontes-por-obra).
 - **Local voice transcription.** Install `uv`, run `npm run setup:voice` and [review transcripts](docs/intelligence.md#transcrição-local) before authorizing analysis.
-- **Manual Pi requests.** On the server computer, use [Integrações → OpenAI → Continuar com ChatGPT](docs/intelligence.md#entrar-com-o-chatgpt) or configure an API key. Restart with `CANTEIRO_UNIFIED_ASSISTANT=1 CANTEIRO_AGENT=1 npm start` for the unified screen. Choose the project and enable only the required reads and actions.
+- **Manual Pi requests.** On the server computer, use [Integrações → OpenAI → Continuar com ChatGPT](docs/intelligence.md#entrar-com-o-chatgpt) or configure an API key. Restart with `CANTEIRO_AGENT=1 npm start` to allow manual Pi requests. Choose the project and enable only the required reads and actions.
 - **Scheduled Pi requests.** Also set `CANTEIRO_AGENT_SCHEDULED=1`. Configure the [project routine](docs/automation.md#investigação-agendada) and authorize scheduled access for each required operator permission. Collection, conventional AI analysis and Pi requests have separate switches.
 
 **Privacy and cost.** Authorized model requests can send selected text and project records to OpenAI and consume plan usage or credits. Cancelling cannot retract data already sent. Protect the workspace database and the separate credentials database. Backups include imported records and attachments, but exclude connector credentials, agent grants and temporary drafts. [Restore procedure](docs/deployment.md#backup-e-recuperação)

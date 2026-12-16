@@ -13,7 +13,7 @@ Para montar o plano a partir de um contrato, comece em **Arquivos → Importar c
 
 ## Pedir ajuda ao operador
 
-Em uma [instalação privada](deployment.md#agente-opcional), configure o provedor e inicie o servidor com `CANTEIRO_AGENT=1`. Abra a obra e vá a **Integrações → Permissões por ação**. As permissões começam desativadas em cada obra. As quatro [investigações](automation.md#agente-da-obra) têm configuração própria. Na [tela unificada](deployment.md#assistente-unificado), use **Assistente → Perguntar → Preparar alterações** para solicitar ações. Na tela anterior, abra **Assistente → Operador da obra**.
+Em uma [instalação privada](deployment.md#agente-opcional), configure o provedor e inicie o servidor com `CANTEIRO_AGENT=1`. Abra a obra e vá a **Integrações → Permissões por ação**. As permissões começam desativadas em cada obra. As quatro [investigações](automation.md#agente-da-obra) têm configuração própria. Na [tela unificada](deployment.md#assistente-unificado), use **Assistente → Perguntar → Preparar alterações** para solicitar ações.
 
 - Para preparar um contrato pelo operador, habilite **Consultar Arquivos** e **Importar contrato como rascunho**. Comece com **Pedir aprovação**. Para retomar um rascunho por pedido, habilite **Encaminhar contrato para aplicação**.
 - Selecione o PDF nas evidências e peça “Prepare o contrato selecionado para revisar as etapas e os valores”. Confira a autorização e envie. O operador consulta os dados do arquivo selecionado. A preparação do rascunho usa o leitor local. Para selecionar páginas, usar OCR ou enviar texto ao provedor, abra o importador diretamente.

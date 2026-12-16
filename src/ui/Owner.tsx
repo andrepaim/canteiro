@@ -155,7 +155,7 @@ export function Owner({
   hash: string;
 }) {
   const { workspace: w, today, demo } = state;
-  const [, id, tab] = hash.split("/");
+  const [, id, tab, detail] = hash.split("/");
   const p = w.projects.find((o) => o.id === id) ?? w.projects[0];
   const page: Page =
     tab && Object.hasOwn(menu, tab) && (p || tab === "settings" || tab === "connections")
@@ -188,7 +188,7 @@ export function Owner({
     };
   }, [drawer]);
   // This in-memory thread spans navigation within one job. Never retain it
-  // on project switches, logout or reload, or use it as model context.
+  // on project switches, logout or reload. Sharing context requires consent.
   const [thread, setThread] = useState<{ projectId?: string; questions: string[] }>({
     projectId: p?.id,
     questions: [],
@@ -321,6 +321,7 @@ export function Owner({
           {...props}
           refresh={refresh}
           demo={demo}
+          startWithPlan={page === "assistant" && detail === "plan"}
           remember={remember}
           questions={thread.projectId === p?.id ? thread.questions : []}
         />

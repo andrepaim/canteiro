@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { connectors, setupProject } from "../agent-fixture.ts";
+import { connectors, requestChanges, setupProject } from "../agent-fixture.ts";
 import { startServer } from "../server.ts";
 
 async function privateJob(
@@ -163,12 +163,7 @@ test("Saldo incoming grant stays separate and a live guest link forces review of
       const received = client.locator(".stat").filter({ hasText: "Recebido pelo contrato" }).locator("strong");
       await expect(received).toHaveText(/R\$\s*0,00/);
       await page.goto(`${host}/#obra/${projectId}/assistant`);
-      const panel = page.locator("details.op");
-      await panel.getByLabel("O que deseja fazer nesta obra?").fill("Concilie a entrada selecionada");
-      await panel.getByText(/Evidências deste pedido/).click();
-      await panel.getByRole("checkbox", { name: /^Saldo ·/ }).check();
-      await panel.getByLabel(/Autorizo enviar este pedido/).check();
-      await panel.getByRole("button", { name: "Enviar pedido" }).click();
+      const panel = await requestChanges(page, "Concilie a entrada selecionada", /^Saldo ·/);
       await expect(panel).toContainText("Alteração visível em um link ativo do cliente.", { timeout: 10000 });
       const apply = panel.getByRole("button", { name: "Aprovar e aplicar" });
       await expect(apply).toBeDisabled();

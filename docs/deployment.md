@@ -32,19 +32,18 @@ Para [entrar com o ChatGPT](intelligence.md#entrar-com-o-chatgpt), use um navega
 
 ## Assistente unificado
 
-A tela unificada é opcional. A variável `CANTEIRO_UNIFIED_ASSISTANT` é lida pelo servidor ao iniciar. Deixe-a ausente ou use `0` para manter a interface anterior. Para testar a nova tela sem credenciais, execute `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo` após a compilação. A demonstração continua sem acesso a provedores externos.
+A conversa é a tela padrão do Assistente em todas as instalações. Não é preciso configurar uma variável para ativá-la. Abra **Assistente** para perguntar ou **Criar com o assistente** para começar um plano. A demonstração usa dados fictícios e bloqueia provedores externos.
 
-Em uma instalação privada, faça uma [cópia de segurança](#backup-e-recuperação) e teste a restauração antes da atualização. Instale as dependências, compile a interface, pare o serviço e escolha a configuração. Mantenha o mesmo diretório de dados, as credenciais e a origem da instalação. Execute apenas uma instância por banco.
-
-| Configuração | Resultado |
+| Como iniciar após a compilação | Resultado |
 | --- | --- |
-| `CANTEIRO_UNIFIED_ASSISTANT=1 npm start` | Nova tela com perguntas e planos locais. Se o ambiente não habilitar o agente, o Pi fica desligado. |
-| `CANTEIRO_UNIFIED_ASSISTANT=1 CANTEIRO_AGENT=1 npm start` | Nova tela com acesso aos pedidos manuais do agente, conforme a conta e as permissões por obra. |
-| Adicionar `CANTEIRO_AGENT_SCHEDULED=1` à configuração anterior | Libera a opção de [uso após coletas](automation.md#cálculos-do-operador-após-a-coleta). Ainda é preciso configurar a rotina e as permissões de agendamento. |
+| `npm run demo` | Demonstração sem credenciais. |
+| `npm start` | Instalação privada. As perguntas sobre registros e o plano funcionam com o agente desativado. |
+| `CANTEIRO_AGENT=1 npm start` | Libera pedidos manuais ao Pi quando há um provedor configurado e permissões na obra. |
+| Adicionar `CANTEIRO_AGENT_SCHEDULED=1` à configuração anterior | Libera a opção de [uso após coletas](automation.md#cálculos-do-operador-após-a-coleta). Configure a rotina e autorize cada leitura necessária. |
 
-Recarregue a página após reiniciar. Teste o [modo local](intelligence.md#assistente-unificado) e confira os resultados com os registros de uma semana encerrada. Só depois habilite um cálculo em uma obra, com consentimento e limite de uso. Compare o escopo e os valores dos dois modos antes de ampliar as permissões. A análise convencional com a OpenAI continua com controles próprios.
+Antes de atualizar, faça uma [cópia de segurança](#backup-e-recuperação). Reinicie o serviço com o mesmo diretório de dados, credenciais e origem. Recarregue a página. As permissões de cálculo existentes são preservadas durante uma reinicialização normal. As novas permissões começam desativadas.
 
-**Para voltar à interface anterior**, pause novas execuções, confira as pendências e reinicie com `CANTEIRO_UNIFIED_ASSISTANT=0`, mantendo as demais variáveis do serviço. Recarregue a página. As permissões dos novos cálculos são revogadas. Permissões anteriores do operador e lançamentos confirmados são preservados. Se reativar a tela, autorize novamente os cálculos necessários. Desligar também `CANTEIRO_AGENT` tem efeito mais amplo, descrito abaixo.
+Para testar, siga o [exemplo de prazos e caixa](intelligence.md#assistente-unificado). Confira os valores nos registros da obra antes de ampliar as permissões. Para suspender os pedidos de uma obra, pause o operador em **Integrações → Permissões por ação**. A análise convencional com a OpenAI tem controles próprios.
 
 ## Agente opcional
 

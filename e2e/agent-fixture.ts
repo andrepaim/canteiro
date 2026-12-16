@@ -115,3 +115,19 @@ export async function setupProject(page: Page, host: string) {
   });
   return { post, current, command, today, project: () => workspace.projects[0], revision: () => workspace.revision };
 }
+
+// Exercise the same consent and source controls an owner uses in the conversation.
+export async function requestChanges(page: Page, goal: string, evidence?: RegExp) {
+  const chat = page.getByRole("region", { name: "Conversa com o assistente" });
+  await chat.getByLabel("Pergunta sobre a obra").fill(goal);
+  await chat.getByLabel("Preparar alterações").check();
+  if (evidence) {
+    await chat.getByText(/Evidências deste pedido/).click();
+    await chat.getByRole("checkbox", { name: evidence }).check();
+  }
+  const confirm = chat.getByRole("button", { name: "Autorizar envio" });
+  await expect(confirm).toHaveCount(0);
+  await chat.getByRole("button", { name: "Enviar", exact: true }).click();
+  await confirm.click();
+  return chat;
+}

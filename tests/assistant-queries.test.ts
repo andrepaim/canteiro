@@ -14,7 +14,6 @@ function selection(operation: string, ...reads: string[]) {
     scheduled: false,
     goal: "Conferir registros",
     purpose: "question",
-    unified: true,
     rules: Object.fromEntries(
       ["assistant." + operation, ...reads].map((section) => [section + ".read", { mode: "read" }]),
     ),

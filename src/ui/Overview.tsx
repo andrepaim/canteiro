@@ -127,7 +127,12 @@ export function Dashboard(props: ModuleProps & { edit: () => void }) {
           <h2>Vamos planejar a reforma?</h2>
           <p>Descreva os ambientes e serviços para receber uma sugestão de etapas, materiais e equipe.</p>
           <div className="actions">
-            <button className="btn primary" onClick={() => go("assistant")}>
+            <button
+              className="btn primary"
+              onClick={() => {
+                location.hash = `obra/${p.id}/assistant/plan`;
+              }}
+            >
               <Sparkles />
               Criar com o assistente
             </button>

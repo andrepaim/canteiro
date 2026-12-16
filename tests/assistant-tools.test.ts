@@ -15,7 +15,6 @@ function setup(): RequestScope {
     refs: [],
     scheduled: false,
     goal: "O que vence até sexta?",
-    unified: true,
     purpose: "question",
     binding: "current",
     rules: { "tasks.read": { mode: "read" }, "assistant.due.read": { mode: "read" } },
@@ -71,7 +70,7 @@ it("keeps question turns read only even with write grants", () => {
       call("submitFinding", { finding: { answer: "ok", operations: [{ key, data: {}, evidence: [] }] } }),
     ).toThrow();
   expect(JSON.stringify(tools({ ...s, purpose: "action" }).task)).toContain("diary.private");
-  expect(tools({ ...s, unified: false }).tool("compute")).toBeUndefined();
+  expect(tools({ ...s, purpose: undefined }).tool("compute")).toBeUndefined();
   delete s.rules["tasks.read"];
   expect(tools(s).tool("compute")).toBeUndefined();
 });

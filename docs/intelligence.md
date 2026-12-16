@@ -26,7 +26,7 @@ As perguntas são somente para consulta. Para propor mudanças, marque **Prepara
 
 **Consultar fontes da obra** permite pesquisar os registros e escolher trechos para uma consulta específica. **Últimas perguntas nesta aba** guarda até cinco perguntas desta obra em memória. As respostas e fontes anteriores não acompanham a próxima pergunta. Ao trocar de obra, o Assistente limpa o contexto temporário.
 
-Para experimentar com dados fictícios, execute `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo`. A demonstração não faz consultas externas. Veja as [instruções de ativação](deployment.md#assistente-unificado) para usar a conversa em uma instalação privada.
+Para experimentar com dados fictícios, execute `npm run demo`. A demonstração não faz consultas externas. Em uma instalação privada, a conversa está disponível desde o início. Veja como [habilitar consultas externas](deployment.md#assistente-unificado).
 
 ## Estimativas e respostas locais
 

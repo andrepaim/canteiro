@@ -56,9 +56,7 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
     Saldo: enabled("Saldo"),
     model: enabled("OpenAI") && (plan.canUse() || legacy()),
   });
-  const unified = () => (process.env.CANTEIRO_UNIFIED_ASSISTANT === "1" ? { unified: true } : {});
   const setup = () => ({
-    ...unified(),
     ...options(),
     demo,
     voice: !demo && voiceInstalled(),
@@ -79,7 +77,7 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
     if (plan.registered()) return plan.connection();
     return { key: key(), model: model(), fetcher: fetch };
   };
-  app.get("/api/ai/options", async () => ({ ...options(), ...unified() }));
+  app.get("/api/ai/options", async () => options());
   app.get("/api/ai/settings", async () => setup());
   app.post("/api/ai/settings", async (req) => {
     if (demo) throw new Refusal(disabled);

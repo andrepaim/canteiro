@@ -4,12 +4,12 @@
 
 ## Implementation status
 
-The eight changes below are implemented on one branch. The unified screen is opt-in while the live pilot is pending. The rest of this document preserves the original proposal, examples and baseline. For the shipped behavior, see the [owner walkthrough](intelligence.md#assistente-unificado), [deployment and rollback instructions](deployment.md#assistente-unificado), [effective grants](operator-registry.md) and [AST-001 through AST-009](specs/unified-assistant.md).
+The conversation is the default assistant for demo and private installations. Pi remains optional. The rest of this document preserves the original proposal, examples and baseline. For the shipped behavior, see the [owner walkthrough](intelligence.md#assistente-unificado), [deployment instructions](deployment.md#assistente-unificado), [effective grants](operator-registry.md) and [AST-001 through AST-009](specs/unified-assistant.md).
 
-- **Local use.** After building, run `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo`. No credentials are required. The six shortcuts, source search and plan editor remain available independently of Pi.
-- **Private pilot.** Use `CANTEIRO_UNIFIED_ASSISTANT=1 CANTEIRO_AGENT=1 npm start` with a configured provider. Enable only the required calculation and underlying reads for one project. The [18 calculation permissions](../src/operator/calculationGrants.ts) begin off. A question is read-only by default. The assistant routes it automatically. Follow-ups can reference the previous question and require fresh consent before external submission.
+- **Local use.** After building, run `npm run demo`. No credentials are required. The six shortcuts, source search and plan editor remain available independently of Pi.
+- **Private pilot.** Use `CANTEIRO_AGENT=1 npm start` with a configured provider. Enable only the required calculation and underlying reads for one project. The [18 calculation permissions](../src/operator/calculationGrants.ts) begin off. A question is read-only by default. The assistant routes it automatically. Follow-ups can reference the previous question and require fresh consent before external submission.
 - **Results.** The actual [tool response](../src/operator/computations.ts) uses a bounded `items` array, per-operation facts, `sections`, `partial`, `total` and an optional `next` offset. The server validates result handles, then rebuilds cards under the same business date, revision and effective grants. Links open the relevant project page. Review drafts in the owner editor before applying them.
-- **Rollback.** Pause the operator and restart with `CANTEIRO_UNIFIED_ASSISTANT=0`. The previous layout returns and new calculation grants are cleared. Re-enabling the unified path requires granting the calculations again. Confirmed business records remain available.
+- **Access.** A restart preserves valid grants. Pause the operator to suspend external requests on a project. The conversation and direct questions stay available.
 
 ### Rehearsal with fictional records
 
@@ -23,7 +23,7 @@ The eight changes below are implemented on one branch. The unified screen is opt
 | Backup and rollback | A disposable SQLite backup reopened with the original workspace and no operator grants or pending calculation runs. The original still returned its card. Disabling and re-enabling the feature invalidated the previous results. |
 | Coverage | 146 capabilities, 75 HTTP entry points, 19 workflows, 204 transitions and 70 rules. The new workflow has 24 transitions and 78 test bindings. |
 
-No live account was used. Real-model accuracy, cost, latency and unnecessary reviews still require a separately approved, spending-limited pilot. Keep the flag and legacy layout available until that pilot is complete.
+No live account was used. Real-model accuracy, cost, latency and unnecessary reviews still require a separately approved, spending-limited pilot.
 
 ## 1. The decision
 
@@ -227,11 +227,11 @@ npm audit --omit=dev
 - Record baseline and candidate local latency, provider attempts, input bytes, successful task completion, cost when available, incorrect facts and unnecessary reviews. Require zero unauthorized disclosure, zero duplicate effects, zero unintended provider calls, full fixture parity at equal scope and no missing required cases.
 - A live pilot needs separate consent and a spending limit. Start with manual questions on one project, then reviewed drafts in test mode. Compare results with the same closed week of owner records before considering scheduled reads. CI does not measure real-model accuracy.
 
-### Rollout and rollback
+### Deployment and recovery
 
-Release behind a temporary server-controlled feature flag for the new assistant interface and tool exposure. Existing installations begin with new grants off. During the pilot keep the old screens available by disabling that flag. The server must honor the same flag when constructing tools and handling in-flight work. Keep local shortcuts independent of the flag.
+The assistant requires no separate activation. Enabling the agent, connecting a provider, granting reads, authorizing scheduled work and approving changes remain separate decisions. Older requests without an explicit purpose keep their original tool scope. The current conversation always supplies a purpose.
 
-On any unauthorized output, stale commit, duplicate effect or unexpected provider traffic, disable the new path, stop pending calls and invalidate new result handles. Preserve confirmed records and existing review history. Require fresh consent after restoring access. Keep payload additions backward-compatible and rehearse rollback against a disposable backup before release. Only retire the temporary flag and old composer after the pilot and a successful restore exercise.
+On unauthorized output, a stale commit, a duplicate effect or unexpected provider traffic, pause the operator, cancel pending requests and review grants. Preserve confirmed records and existing review history. Require fresh consent after restoring access. Rehearse restoration against a disposable backup before updating.
 
 ### Baseline and completion
 

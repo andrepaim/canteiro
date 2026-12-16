@@ -165,7 +165,6 @@ it("replays the authorized task page and rechecks team access for each selected 
   const scope: RequestScope = {
     ...ctx.scope,
     purpose: "question",
-    unified: true,
     binding: "turn",
     rules: {
       ...ctx.scope.rules,
@@ -194,7 +193,6 @@ it("restores the editable estimate for the owner without putting the full brief 
     ...ctx.scope,
     refs: [],
     purpose: "question",
-    unified: true,
     binding: "turn",
     rules: { "assistant.estimatePlan.read": { mode: "read" } },
   };

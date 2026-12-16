@@ -390,11 +390,11 @@ export function Result({
           </button>
         )}
         {continueWith &&
-          (!reviewCard || staleCards || draft.status === "failed" || draft.status === "cancelled") &&
+          (staleCards || draft.status === "failed" || draft.status === "cancelled") &&
           draft.status !== "running" &&
           draft.goal && (
             <button className="btn small" disabled={busy} onClick={() => continueWith(draft)}>
-              {staleCards ? "Recalcular" : reviewCard ? "Editar pergunta" : "Retomar no novo pedido"}
+              {staleCards ? "Recalcular" : "Editar pergunta"}
             </button>
           )}
       </div>
@@ -502,7 +502,7 @@ export function useSubmission({
     };
   }, []);
 
-  async function submit(goal: string, refs: string[], done: (draft: Draft) => void, purpose?: Purpose) {
+  async function submit(goal: string, refs: string[], done: (draft: Draft) => void, purpose: Purpose) {
     if (!goal || busy || !view || pending.current?.active) return;
     const signature = JSON.stringify([project.id, goal, refs, purpose, workspace.revision, view.version]);
 
@@ -523,14 +523,14 @@ export function useSubmission({
         revision: workspace.revision,
         version: view.version,
         key,
-        ...(purpose ? { purpose } : {}),
+        purpose,
         goal,
         refs,
         consent: true,
       });
       accepted(row);
     } catch (e) {
-      if (purpose && (!(e instanceof HttpError) || e.status >= 500)) {
+      if (!(e instanceof HttpError) || e.status >= 500) {
         const latest = await request<OperatorView>(
           `agent/permissions?projectId=${encodeURIComponent(project.id)}`,
         ).catch(() => undefined);
@@ -551,123 +551,14 @@ export function useSubmission({
   return { error, busy, submit };
 }
 function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
-  const { view, go, today, workspace, page, activeRules } = props;
-  const [input, set] = useState("");
-  const [refs, select] = useState<string[]>([]),
-    [consent, allow] = useState(false);
-  const { error, busy, submit: send } = useSubmission(props);
-  const running = view.drafts.some((d) => d.status === "running");
-  const grants = Object.keys(view.rules).filter((key) => permission(key, activeRules, today) !== "off");
-  const paused =
-    workspace.defaults?.paused || view.paused || !view.configured || view.used >= view.dailyLimit || !grants.length;
-  const goal = input.trim();
-  async function submit() {
-    if (!goal || !consent || busy || paused || running) return;
-    allow(false);
-    await send(goal, refs, () => {
-      set("");
-      select([]);
-    });
-  }
-  const assistant = page === "assistant";
+  const { view, page } = props;
   const drafts = view.drafts.filter((d) => page !== "inbox" || d.status === "review" || d.status === "running");
-  function resume(d: Draft) {
-    set([d.goal, d.answer, ""].join("\n\n").slice(0, 4000));
-    const source = requestSources(props);
-    select(d.refs.filter((ref) => source.has(ref)));
-    allow(false);
-    document.getElementById("operator-goal")?.focus();
-  }
   return (
     <div className="stack">
-      {assistant && (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-        >
-          <div className="row">
-            <small>
-              {view.provider} · {view.used} de {view.dailyLimit} pedidos hoje
-            </small>
-            <button className="btn small" type="button" onClick={() => go("connections")}>
-              Configurar permissões
-            </button>
-          </div>
-          {workspace.defaults?.paused ? (
-            <p>Automação pausada em Configurações.</p>
-          ) : view.paused ? (
-            <p>Operador pausado nesta obra.</p>
-          ) : !view.configured ? (
-            <p>Conecte a OpenAI em Integrações para fazer pedidos.</p>
-          ) : view.used >= view.dailyLimit ? (
-            <p>Limite de pedidos atingido.</p>
-          ) : !grants.length ? (
-            <p>Em Integrações, abra Permissões por ação e autorize as consultas e ações que deseja usar nesta obra.</p>
-          ) : (
-            <details>
-              <summary>Ações autorizadas · {grants.length}</summary>
-              <small>{grants.map(actionName).join(" · ")}</small>
-            </details>
-          )}
-          {view.shadow ? (
-            <small>Modo de teste ativo. Você revisa todas as alterações.</small>
-          ) : (
-            <small>Ações automáticas autorizadas podem ser aplicadas diretamente.</small>
-          )}
-          <Field label="O que deseja fazer nesta obra?">
-            <textarea
-              id="operator-goal"
-              required
-              maxLength={4000}
-              disabled={busy || paused}
-              placeholder="Ex. Registre no diário de hoje que terminamos a pintura da sala."
-              value={input}
-              onChange={(e) => {
-                set(e.target.value);
-                allow(false);
-              }}
-            />
-          </Field>
-          <RequestSources
-            {...props}
-            busy={busy}
-            refs={refs}
-            change={(values) => {
-              select(values);
-              allow(false);
-            }}
-          />
-          <label className="op-option">
-            <input
-              type="checkbox"
-              required
-              checked={consent}
-              disabled={busy || paused}
-              onChange={(e) => allow(e.target.checked)}
-            />
-            Autorizo enviar este pedido, as evidências selecionadas e os dados permitidos da obra ao modelo. Pode haver
-            consumo de créditos.
-          </label>
-          <div className="actions">
-            <button className="btn primary" disabled={!goal.trim() || !consent || busy || running || paused}>
-              <Sparkles />
-              Enviar pedido
-            </button>
-          </div>
-        </form>
-      )}
-      {error && (
-        <p className="inline-error" role="alert">
-          {error}
-        </p>
-      )}
       {!drafts.length && <small>Nenhum pedido {page === "inbox" ? "aguardando revisão" : "registrado"}.</small>}
       <div className="stack" aria-live="polite">
         {drafts.map((d) => (
-          <Result key={d.id + d.digest + d.status} {...props} draft={d} continueWith={assistant ? resume : undefined} />
+          <Result key={d.id + d.digest + d.status} {...props} draft={d} />
         ))}
       </div>
       {page === "history" &&
@@ -698,7 +589,7 @@ export function useOperator(props: Props, enabled = true) {
     }
     function resume() {
       sync();
-      if (!document.hidden && view?.unified) bump((v) => v + 1);
+      if (!document.hidden) bump((v) => v + 1);
     }
     sync();
     document.addEventListener("visibilitychange", resume);
@@ -706,7 +597,7 @@ export function useOperator(props: Props, enabled = true) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, [view?.available, view?.unified]);
+  }, [view?.available]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-fetch when the workspace or local actions change.
   useEffect(() => {
     if (!enabled) return;
@@ -735,9 +626,7 @@ export function useOperator(props: Props, enabled = true) {
 }
 export function Operator(props: Props) {
   const state = useOperator(props);
-  return <OperatorPanel {...props} state={state} />;
-}
-export function OperatorPanel({ state, ...props }: Props & { state: ReturnType<typeof useOperator> }) {
+
   const { view, update, now, error, reload } = state;
   const { project, page } = props;
   if (!view?.available && !error) return null;
@@ -753,7 +642,7 @@ export function OperatorPanel({ state, ...props }: Props & { state: ReturnType<t
         ? "Pedidos para revisar"
         : "Operador da obra";
   return (
-    <details className="card op" open={page === "assistant" || (page === "inbox" && count > 0)}>
+    <details className="card op" open={page === "inbox" && count > 0}>
       <summary>
         {settings ? <ShieldCheck size={18} /> : <Sparkles size={18} />} {title} · {project.name}
         {count > 0 && <Badge tone="warn">{count} para revisar</Badge>}

@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { connectors, setupProject } from "../agent-fixture.ts";
+import { connectors, requestChanges, setupProject } from "../agent-fixture.ts";
 import { startServer } from "../server.ts";
 
 async function install(
@@ -153,12 +153,9 @@ test("Operator · Pi request, private preview, correction and approval", async (
     await edit(page, "Criar registro privado", "review");
     await save(page);
     await page.goto(`${host}/#obra/${id}/assistant`);
+    const chat = await requestChanges(page, "Registre no diário que a pintura começou");
+    await expect(chat.getByText("Pintura iniciada", { exact: true })).toBeVisible();
     const panel = page.locator("details.op");
-    await panel.getByLabel("O que deseja fazer nesta obra?").fill("Registre no diário que a pintura começou");
-    await expect(panel.getByRole("button", { name: "Enviar pedido" })).toBeDisabled();
-    await panel.getByLabel(/Autorizo enviar este pedido/).check();
-    await panel.getByRole("button", { name: "Enviar pedido" }).click();
-    await expect(panel.getByText("Pintura iniciada", { exact: true })).toBeVisible();
     expect((await setup.current()).workspace.projects[0].site.notes).toHaveLength(0);
     await page.setViewportSize({ width: 360, height: 850 });
     await page.goto(`${host}/#obra/${id}/inbox`);
@@ -206,24 +203,20 @@ test("Operator · apply an evidenced diary entry only after enabling automation"
       const panel = page.locator("details.op");
       async function send() {
         await page.goto(`${host}/#obra/${id}/assistant`);
-        await panel.getByLabel("O que deseja fazer nesta obra?").fill("Registre no diário a mensagem selecionada");
-        await panel.getByText(/Evidências deste pedido/).click();
-        await panel.getByLabel(/Elétrica ficou em 70%/).check();
-        await panel.getByLabel(/Autorizo enviar este pedido/).check();
-        await panel.getByRole("button", { name: "Enviar pedido" }).click();
+        return requestChanges(page, "Registre no diário a mensagem selecionada", /Elétrica ficou em 70%/);
       }
-      await send();
-      await expect(panel.getByText("Aguardando aprovação", { exact: true })).toBeVisible();
+      const chat = await send();
+      await expect(chat.getByText("Aguardando aprovação", { exact: true })).toBeVisible();
       expect((await setup.current()).workspace.projects[0].site.notes).toHaveLength(0);
-      await panel.getByRole("button", { name: "Descartar proposta" }).click();
-      await expect(panel.getByText("Descartado", { exact: true })).toBeVisible();
+      await chat.getByRole("button", { name: "Descartar proposta" }).click();
+      await expect(chat.getByText("Descartado", { exact: true })).toBeVisible();
       await permissions(page, host, id);
       await panel.getByLabel(/Modo de teste/).uncheck();
       await panel.getByLabel(/Autorizo a execução sem aprovação/).check();
       await panel.getByRole("button", { name: "Salvar execução" }).click();
       await expect(panel.getByText("Execução atualizada.")).toBeVisible();
       await send();
-      await expect(panel.getByText("Aplicado", { exact: true })).toBeVisible();
+      await expect(chat.getByText("Aplicado", { exact: true })).toBeVisible();
       expect((await setup.current()).workspace.projects[0].site.notes).toMatchObject([
         { text: "Elétrica ficou em 70%", published: false },
       ]);
@@ -254,16 +247,11 @@ test("Operator · selected PDF becomes a private draft and opens in the owner re
     await save(page);
     await edit(page, "Encaminhar contrato para aplicação", "review");
     await save(page);
-    const panel = page.locator("details.op");
     async function send(goal: string) {
       await page.goto(`${host}/#obra/${id}/assistant`);
-      await panel.getByLabel("O que deseja fazer nesta obra?").fill(goal);
-      await panel.getByText(/Evidências deste pedido/).click();
-      await panel.getByLabel(/contract.pdf/).check();
-      await panel.getByLabel(/Autorizo enviar este pedido/).check();
-      await panel.getByRole("button", { name: "Enviar pedido" }).click();
+      return requestChanges(page, goal, /contract.pdf/);
     }
-    await send("Prepare o contrato selecionado");
+    const panel = await send("Prepare o contrato selecionado");
     await panel.getByRole("button", { name: "Aprovar e aplicar" }).click();
     const link = panel.getByRole("link", { name: "Conferir contrato em Arquivos" });
     await link.click();

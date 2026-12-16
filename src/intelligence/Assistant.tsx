@@ -2,7 +2,7 @@ import { ArrowRight, Check, ClipboardList, MessageCircle, Plus, Trash2 } from "l
 import { useState } from "react";
 import { brl, day } from "../domain/common.ts";
 import type { BriefPlan } from "../domain/types.ts";
-import { OperatorPanel, useOperator } from "../operator/Operator.tsx";
+import { useOperator } from "../operator/Operator.tsx";
 import type { ResultCard } from "../operator/types.ts";
 import { AgentInbox } from "../ui/Agent.tsx";
 import { Field } from "../ui/common.tsx";
@@ -16,14 +16,14 @@ import type { Draft } from "./schema.ts";
 type AssistantProps = Props & {
   refresh: () => Promise<void>;
   demo: boolean;
+  startWithPlan: boolean;
   remember: (q: string) => void;
   questions: string[];
 };
 export function Assistant(props: AssistantProps) {
-  const { project, demo, options, go } = props;
+  const { project, demo, go } = props;
   const state = useOperator(props, !demo);
-  const unified = !!(options.unified || state.view?.unified);
-  const [planning, plan] = useState(!project.planning.phases.length && !props.questions.length);
+  const [planning, plan] = useState(props.startWithPlan);
   // Card IDs are scoped to a single request. Recheck the current response
   // instead of keeping any card contents after expiry or a workspace change.
   const [selection, open] = useState<{ draftId: string; cardId: string }>();
@@ -38,7 +38,7 @@ export function Assistant(props: AssistantProps) {
       <div className="page-head">
         <div>
           <h1>Assistente</h1>
-          <p>{unified ? project.name : "Consulte os registros ou transforme uma descrição em um plano de obra."}</p>
+          <p>{project.name}</p>
         </div>
       </div>
       <div className="tabs">
@@ -65,7 +65,6 @@ export function Assistant(props: AssistantProps) {
       <div hidden={planning}>
         <Conversation
           {...props}
-          unified={unified}
           state={state}
           reviewCard={(draftId, card) => {
             open({ draftId, cardId: card.id });
@@ -88,8 +87,7 @@ export function Assistant(props: AssistantProps) {
       {handoff && selected && !handoff.plan && (
         <PreviewEditor {...props} card={handoff} goal={selected.goal} close={() => open(undefined)} />
       )}
-      {!unified && !demo && <OperatorPanel {...props} state={state} />}
-      {unified && !demo && (
+      {!demo && (
         <>
           <AgentInbox {...props} imported={() => go("inbox")} />
           <div className="actions">

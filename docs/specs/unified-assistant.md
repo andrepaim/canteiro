@@ -61,7 +61,7 @@ Direct questions, source search and plan preparation work with no model. Unsuppo
 
 - Transitions · [open](#edge-open), [local](#edge-local), [find](#edge-find), [draft](#edge-draft)
 - Success · [shortcuts](#case-shortcuts), [intents](#case-intents), [privateSearch](#case-privateSearch), [localPlan](#case-localPlan)
-- Refusal or recovery · [privateSearch](#case-privateSearch), [boundaries](#case-boundaries), [rollback](#case-rollback)
+- Refusal or recovery · [privateSearch](#case-privateSearch), [boundaries](#case-boundaries), [restartScope](#case-restartScope)
 - Browser · [privateUI](#case-privateUI), [shortcutsUI](#case-shortcutsUI), [localPlanUI](#case-localPlanUI)
 
 ### AST-002
@@ -79,7 +79,7 @@ Authorize every section and contributing project under [OPR-001](operator.md#opr
 
 - Transitions · [deadlines](#edge-deadlines), [position](#edge-position), [site](#edge-site), [search](#edge-search), [preview](#edge-preview), [compare](#edge-compare)
 - Success · [openItems](#case-openItems), [sections](#case-sections), [search](#case-search), [advances](#case-advances), [alerts](#case-alerts), [diary](#case-diary), [scope](#case-scope), [comparison](#case-comparison), [projects](#case-projects)
-- Refusal or recovery · [hidden](#case-hidden), [search](#case-search), [advances](#case-advances), [comparison](#case-comparison), [progress](#case-progress), [alerts](#case-alerts), [rollback](#case-rollback), [invalidPreview](#case-invalidPreview), [prerequisites](#case-prerequisites), [projects](#case-projects)
+- Refusal or recovery · [hidden](#case-hidden), [search](#case-search), [advances](#case-advances), [comparison](#case-comparison), [progress](#case-progress), [alerts](#case-alerts), [restartScope](#case-restartScope), [invalidPreview](#case-invalidPreview), [prerequisites](#case-prerequisites), [projects](#case-projects)
 - Browser · [dueUI](#case-dueUI)
 
 ### AST-004
@@ -115,7 +115,7 @@ Check the original request before retrying. A cancellation, restart, project cha
 
 - Transitions · [return](#edge-return), [recover](#edge-recover)
 - Success · [reload](#case-reload), [stage](#case-stage), [interruption](#case-interruption)
-- Refusal or recovery · [reload](#case-reload), [cancel](#case-cancel), [interruption](#case-interruption), [revocation](#case-revocation), [rollback](#case-rollback), [restore](#case-restore)
+- Refusal or recovery · [reload](#case-reload), [cancel](#case-cancel), [interruption](#case-interruption), [revocation](#case-revocation), [restartScope](#case-restartScope), [restore](#case-restore)
 - Browser · [recoveryUI](#case-recoveryUI), [actionUI](#case-actionUI), [reviewUI](#case-reviewUI), [isolationUI](#case-isolationUI)
 
 ### AST-008
@@ -145,9 +145,9 @@ Preserve independent access to [focused investigations](investigations.md#inv-00
 `open` · ready → ready · manual · initiated by owner · authorized by owner
 
 - Entry · [src/intelligence/Assistant.tsx](../../src/intelligence/Assistant.tsx) · `GET /api/ai/options` · `GET /api/agent/permissions`
-- Conditions · The server controls the unified interface with CANTEIRO_UNIFIED_ASSISTANT. Pi also requires explicit project access.
+- Conditions · The owner has a project open. Pi requires separate server configuration and explicit project access.
 - Outcome · Use one conversation and route each question by its content and authorized sources.
-- Failure or recovery · Retain the local workflow if configuration cannot be read. Rollback must remove the new computation tools.
+- Failure or recovery · Keep direct questions available if the operator is disabled or configuration cannot be read.
 - Effects · read
 - Interface · Use the same question field and assistant identity for every reply. The demo never offers a paid request.
 
@@ -505,7 +505,7 @@ Preserve independent access to [focused investigations](investigations.md#inv-00
 | <a id="case-budget"></a>budget | [tests/assistant-tools.test.ts](../../tests/assistant-tools.test.ts) | fits the complete tool catalog within the provider budget |
 | <a id="case-reload"></a>reload | [tests/assistant-runtime.test.ts](../../tests/assistant-runtime.test.ts) | revalidates deadlines on reload and hides results after revocation |
 | <a id="case-revocation"></a>revocation | [tests/assistant-runtime.test.ts](../../tests/assistant-runtime.test.ts) | stops revoked calculations without retry or mutation |
-| <a id="case-rollback"></a>rollback | [tests/assistant-runtime.test.ts](../../tests/assistant-runtime.test.ts) | disables tools on rollback and protects other projects |
+| <a id="case-restartScope"></a>restartScope | [tests/assistant-runtime.test.ts](../../tests/assistant-runtime.test.ts) | preserves granted calculations on restart and protects other projects |
 | <a id="case-pi"></a>pi | [tests/agent-runtime.test.ts](../../tests/agent-runtime.test.ts) | dispatches real Pi tools, correlates only completed calls, and stops after submission |
 | <a id="case-limits"></a>limits | [tests/agent-runtime.test.ts](../../tests/agent-runtime.test.ts) | bounds provider and tool attempts, tool output and request size |
 | <a id="case-paused"></a>paused | [tests/agent-jobs.test.ts](../../tests/agent-jobs.test.ts) | desativa agendamento para dados antigos, compartilhados, pausados ou integrados sem autorização |

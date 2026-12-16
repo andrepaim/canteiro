@@ -14,7 +14,6 @@ afterEach(async () => {
 });
 async function setup(block?: Promise<void>) {
   vi.stubEnv("CANTEIRO_AGENT", "1");
-  vi.stubEnv("CANTEIRO_UNIFIED_ASSISTANT", "1");
   const { workspace, project, today, now } = fixture(true);
   const second = { ...structuredClone(project), id: "other", name: "Segunda obra privada" };
   workspace.projects.push(second);
@@ -161,22 +160,19 @@ it("stops revoked calculations without retry or mutation", async () => {
   expect(s.db.read()).toEqual(before);
 });
 
-it("disables tools on rollback and protects other projects", async () => {
+it("preserves granted calculations on restart and protects other projects", async () => {
   const s = await setup();
   const row = await s.complete();
   expect((await s.post("requests", { ...s.ask, key: randomUUID(), refs: ["project:" + s.second.id] })).statusCode).toBe(
     403,
   );
-  vi.stubEnv("CANTEIRO_UNIFIED_ASSISTANT", "0");
+  const before = await s.view();
   await s.restart();
-  const rolled = await s.view();
-  expect(rolled.unified).toBe(false);
-  expect(rolled.rules).toEqual({ "tasks.read": { mode: "read" } });
-  expect(rolled.drafts[0].cards).toBeUndefined();
-  expect((await s.grant("assistant.due.read", rolled.version)).statusCode).toBe(403);
-  vi.stubEnv("CANTEIRO_UNIFIED_ASSISTANT", "1");
-  await s.restart();
-  expect((await s.get(row.id)).json<Draft>().staleCards).toBe(true);
+  const after = await s.view();
+  expect(after.rules).toEqual(before.rules);
+  expect(after.version).toBe(before.version);
+  expect(after.rules["assistant.due.read"]).toEqual({ mode: "read" });
+  expect((await s.get(row.id)).json<Draft>().cards).toEqual(row.cards);
   expect(s.fetcher).toHaveBeenCalledTimes(2);
   clearOperatorBackup(s.db.sql);
   expect((await s.view()).drafts).toEqual([]);
