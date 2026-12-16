@@ -108,14 +108,16 @@ export function registerChatGPT(app: FastifyInstance, { config, owner, enabled, 
     refreshing.set(a.id, next);
     return next;
   }
-  async function authorized(a: Registration, body?: string) {
+  async function authorized(a: Registration, body?: string, request?: { signal: AbortSignal; check: () => void }) {
     let tokens = a.tokens;
     if (!tokens || !allowed(tokens)) throw new Refusal(reauthorize);
     if (tokens.expires <= Date.now() + 30000) tokens = await refresh(a, tokens);
     for (let i = 0; i < 2; i++) {
       ensure(a);
       if (!allowed(tokens)) throw new Refusal(reauthorize);
-      const response = await requestPlan(tokens.access, body);
+      request?.signal.throwIfAborted();
+      request?.check();
+      const response = await requestPlan(tokens.access, body, request?.signal);
       ensure(a);
       if (response) return response;
       if (!i) tokens = a.tokens !== tokens && a.tokens ? a.tokens : await refresh(a, tokens);
@@ -133,8 +135,45 @@ export function registerChatGPT(app: FastifyInstance, { config, owner, enabled, 
   function connection() {
     const account = active();
     if (!canUse()) throw new Refusal(reauthorize);
+    const selected = account.model;
     return {
-      model: account.model,
+      model: selected,
+      accountId: account.id,
+      // This server-only transport never grants the runtime access to OAuth credentials.
+      toolPlan: (body: string, signal: AbortSignal, countAttempt: () => void) =>
+        safe(async () => {
+          const verify = () => {
+            signal.throwIfAborted();
+            ensure(account);
+            if (!canUse() || account.model !== selected) throw new Refusal(changed);
+          };
+          verify();
+          const { instructions, input, tools, max_output_tokens } = JSON.parse(body);
+          const response = await authorized(
+            account,
+            JSON.stringify({
+              model: selected,
+              instructions,
+              input,
+              tools,
+              max_output_tokens,
+              store: false,
+              stream: true,
+              tool_choice: "required",
+              include: ["reasoning.encrypted_content"],
+            }),
+            {
+              signal,
+              check: () => {
+                verify();
+                countAttempt();
+              },
+            },
+          );
+          const result = await completed(response, signal);
+          verify();
+          return result;
+        }),
       plan: (body: string) =>
         safe(async () => {
           ensure(account);

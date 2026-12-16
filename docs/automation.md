@@ -24,6 +24,23 @@ Em **Configurações**, pause todos os agendamentos ou escolha padrões para nov
 
 A primeira coleta cobre até sete dias. As seguintes retomam a última leitura com sobreposição. O limite de recuperação automática é de 31 dias, respeitando a retenção. Em caso de lacuna, leia as datas faltantes manualmente antes de reiniciar. O servidor divide consultas grandes em períodos menores. Um único dia acima do limite do conector exige revisão manual. A fila comporta até 500 registros por obra e a revisão exibe até 100 por vez. Uma falha na leitura mantém o lote anterior. Se apenas a análise externa falhar, confira a fila local.
 
+## Agente da obra
+
+Use o agente em uma [instalação privada habilitada](deployment.md#agente-opcional). A análise convencional de um lote e a investigação com o Pi têm autorizações separadas. Para testar uma investigação manual, deixe a busca sob demanda e a análise automática desmarcada.
+
+1. Em **Integrações**, confira a conta e o modelo da OpenAI. Escolha a obra, vincule as fontes e salve **Automação desta obra**. Use **Buscar novidades** para montar a fila.
+2. Em **Agente da obra**, escolha os tipos de investigação e um limite diário de 1 a 50 por obra, incluindo pedidos manuais. A opção de salvar pede autorização para testar as ferramentas. São duas consultas com dados fictícios que consomem o plano ou créditos, separadas da cota de investigações. Se o modelo não completar o teste, use a revisão habitual.
+3. Abra **Caixa de entrada**. Em **Investigar vínculo**, selecione um movimento efetivado e, se necessário, até dez mensagens de uma conversa. Para entregas, avanço ou acompanhamento, selecione uma mensagem principal e até nove relacionadas. Confira autoria, data, transcrição e última sincronização. Em fontes compartilhadas, verifique a obra de cada registro.
+4. Confira o que será enviado e autorize a seleção. O agente pode consultar várias vezes a OpenAI. O servidor envia os trechos selecionados e dados pertinentes da obra, como nomes de contas, prazos, quantidades ou percentuais. Usa códigos para comparar valores e contrapartes. A filtragem de texto não garante anonimato. Arquivos originais, credenciais, extrato integral e conversas não selecionadas ficam fora das ferramentas. Você pode cancelar uma investigação em andamento. A cobrança de consultas já enviadas depende do provedor.
+5. Confira a justificativa e as evidências. **Dados insuficientes** indica que a investigação precisa de revisão manual. **Importar para revisão** cria uma pendência. Abra **Revisar** para corrigir, confirmar ou recusar. Um PIX de mesmo valor pode corresponder a mais de uma conta. Para valores parciais, divisões ou estornos, use **Financeiro → Conciliação**.
+6. Para uma entrega, selecione a conversa direta vinculada ao fornecedor do pedido. Se a mensagem indicar uma entrega parcial e um restante, você pode importar também um acompanhamento. Confirme cada pendência separadamente. Confira a data prometida antes de preencher o vencimento. Uma resposta posterior na fila pode indicar uma correção. A resposta não altera o recebimento anterior.
+
+### Investigação agendada
+
+O agendamento requer liberação do servidor, frequência configurada, análise automática e autorização expressa no agente da obra. Ele pode examinar a fila atual após a busca manual, ao reiniciar e na verificação a cada minuto. A leitura de novos registros continua na frequência escolhida. Cada rodada inicia no máximo uma investigação por obra e o servidor executa uma por vez. Na conciliação, pode incluir mensagens sobre pagamentos do mesmo dia se pertencerem a uma só conversa. Nos demais casos, usa a classificação local, o tipo de tarefa autorizado e respostas vinculadas.
+
+Fontes compartilhadas, suspeita de outra obra, mais de 100 registros, falha de leitura, obra pausada ou entregue e sincronizações ausentes ou com mais de 48 horas impedem a investigação automática. O limite diário usa a data de São Paulo. A análise convencional tem controles próprios e pode continuar analisando itens fora da cota do agente. Para tentar novamente após uma falha, confira o histórico e selecione os registros manualmente. Uma mensagem informando pagamento nunca substitui a confirmação no extrato.
+
 ## Arquivos e compras
 
 - Abra **Arquivos → Do WhatsApp** para conferir anexos, inclusive os sem legenda. **Abrir prévia** consulta novamente a conversa vinculada e baixa uma cópia temporária. A prévia é restrita à sessão e à obra e expira em dez minutos. O servidor mantém até 12 prévias ou 64 MB e pode liberar as mais antigas antes. Renove a prévia se necessário.

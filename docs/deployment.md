@@ -30,6 +30,24 @@ O arquivo `canteiro.sqlite.connections.sqlite` em `CANTEIRO_DATA` guarda as opç
 
 Para [entrar com o ChatGPT](intelligence.md#entrar-com-o-chatgpt), use um navegador na própria máquina do servidor. Faça o login em modo local antes de habilitar o proxy e `CANTEIRO_ORIGIN`. Para renovar a autorização manualmente, desabilite o encaminhamento e execute em modo local com o mesmo diretório de dados. O Canteiro renova sessões autorizadas automaticamente quando necessário.
 
+## Agente opcional
+
+O aplicativo continua funcionando sem configurar o agente. O Node mínimo passa a ser 22.19.0. Use a versão de referência acima. O servidor carrega o Pi durante a investigação. O navegador não recebe o SDK nem as credenciais do provedor.
+
+Antes de atualizar uma instalação existente, rode `npm run backup` com a versão anterior e confira a restauração em outro diretório. O primeiro acesso ao banco cria tabelas privadas do agente em uma transação e registra a versão 1 do esquema. A atualização preserva o espaço de trabalho, os comandos e o histórico. Mantenha um único servidor por arquivo.
+
+Para testar manualmente, instale as dependências com `npm ci`, gere a interface com `npm run build` e inicie a instalação privada no mesmo diretório de dados.
+
+```bash
+CANTEIRO_AGENT=1 npm start
+```
+
+Siga o [roteiro por obra](automation.md#agente-da-obra). Para permitir a opção de agendamento no servidor, defina também `CANTEIRO_AGENT_SCHEDULED=1`. Antes de autorizar a rotina, valide o uso sem supervisão com o provedor e compare o tempo de revisão, erros e custos em um piloto autorizado. Essa opção permite que cada responsável faça a escolha na obra. A demonstração continua bloqueada.
+
+Para interromper as consultas do agente, desative-o em **Integrações** ou reinicie o serviço com `CANTEIRO_AGENT=0`. O servidor invalida as permissões e os resultados temporários. As pendências já importadas e os lançamentos confirmados permanecem. As opções de análise convencional, coleta e arquivos continuam independentes. Para interromper todo uso da OpenAI, desative também a integração. Para pausar buscas agendadas em todas as obras, use **Configurações**.
+
+Os resultados temporários expiram com a evidência mais antiga da seleção. Alterar as permissões do agente, a conta, o modelo ou as regras de origem pode exigir nova autorização e descartar resultados ainda não importados. A limpeza periódica remove métricas e atividades antigas após 90 dias. Registros de importação mantêm o vínculo com a pendência. As cópias feitas por `npm run backup` descartam autorizações do agente, execuções não importadas e resultados temporários. A fila de coleta faz parte do espaço de trabalho e pode conter dados pessoais. Uma restauração exige nova autorização do agente. Cópias anteriores à exclusão de dados têm retenção própria.
+
 ## Acesso por celular ou cliente externo
 
 O servidor escuta somente em 127.0.0.1. Para acesso externo, configure um domínio dedicado com TLS e um proxy reverso no mesmo host. Use o servidor persistente. Nunca encaminhe a demonstração. Um exemplo para o Caddy, com o nome do host reservado para ilustração, é o seguinte.

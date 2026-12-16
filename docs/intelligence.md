@@ -93,6 +93,8 @@ Cada envio exige consentimento por consulta ou uma regra explícita de análise 
 
 **Instalações anteriores** podem manter sua configuração existente de API (`CANTEIRO_OPENAI_KEY` e `CANTEIRO_OPENAI_MODEL` ou uma chave já salva) até o primeiro login validado. A partir dele, o Canteiro usa somente a conta ChatGPT para consultas externas. Sair, perder a autorização ou atingir a cota não reativa cobranças pela API. Use **Remover chave anterior** para apagar uma chave salva no Canteiro. A configuração do ambiente do servidor continua sob controle do administrador.
 
+O [agente opcional](automation.md#agente-da-obra) usa a mesma conta selecionada e pede autorização específica para um teste de ferramentas. As opções e os limites das investigações estão no guia de automação.
+
 ## Revisar com IA
 
 Quando a prévia inclui WhatsApp, abra **Conferir mensagens e movimentos** e desmarque qualquer conteúdo que não queira salvar ou enviar. Com sua autorização, **Analisar com OpenAI** considera até 100 registros, separa conversas, organiza mensagens e respostas por horário e agrupa evidências de uma mesma providência. Uma conversa pode resultar em zero sugestões. **Revisar sem IA** mantém ocorrências genéricas desmarcadas.

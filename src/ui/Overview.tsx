@@ -415,7 +415,15 @@ export function Settings({ state, send }: { state: State; send: Send }) {
                 <tr key={e.rev}>
                   <td>{e.rev}</td>
                   <td>{new Date(e.created).toLocaleString("pt-BR")}</td>
-                  <td>{e.actor === "client" ? "Cliente" : "Empresa"}</td>
+                  <td>
+                    {e.actor === "client"
+                      ? "Cliente"
+                      : e.actor === "system"
+                        ? "Automação"
+                        : e.actor === "agent"
+                          ? "Agente da obra"
+                          : "Empresa"}
+                  </td>
                   <td>{w.projects.find((p) => p.id === e.project)?.name ?? "—"}</td>
                   <td>{e.kind}</td>
                 </tr>

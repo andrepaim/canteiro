@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "testFiles": ["tests/agent-policy.test.ts"],
+  "coverageAnalysis": "perTest",
+  "concurrency": 2,
+  "mutate": ["src/agent/schedule.ts"],
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": {"fileName":"reports/mutation/agent.json"},
+  "tempDirName": ".stryker-tmp/agent",
+  "ignorePatterns": ["dist", "test-results", "playwright-report", "docs", "reports", ".stryker-tmp"],
+  "cleanTempDir": "always"
+}

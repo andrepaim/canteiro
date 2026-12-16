@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { runner } from "../../vendor/work-ledger/src/connectors/run.ts";
 import { preflight } from "../../vendor/work-ledger/src/connectors/wacli.ts";
+import { registerAgent } from "../agent/routes.ts";
 import { registerAutomation } from "../automation/routes.ts";
 import { registerChatGPT } from "../connections/chatgpt.ts";
 import type { settings } from "../connections/private.ts";
@@ -102,7 +103,14 @@ export async function register(app: FastifyInstance, deps: Dependencies) {
   };
   const syncWhatsApp = registerWhatsApp(app, { enabled: wa, owner: deps.owner });
   const syncSaldo = await registerSaldo(app, { enabled: () => enabled("Saldo"), get: config.get, set: config.set });
-  registerAutomation(app, { ...deps, options, ai, project, checked, syncWhatsApp, syncSaldo });
+  const providerLabel = () => {
+    if (!options().model) return "";
+    if (legacy()) return "OpenAI API · " + model();
+    const view = plan.view();
+    return (view.accounts.find((a) => a.id === view.active)?.label ?? "ChatGPT") + " · " + view.model;
+  };
+  const agent = registerAgent(app, { ...deps, options, ai, providerLabel });
+  registerAutomation(app, { ...deps, ...agent, options, ai, project, checked, syncWhatsApp, syncSaldo });
   app.get("/api/ai/whatsapp/status", async () => {
     checkWa();
     const readOnly = whatsappReadOnly();

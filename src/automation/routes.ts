@@ -8,11 +8,14 @@ import { getProject } from "../domain/workspace.ts";
 import type { Options } from "../intelligence/openai.ts";
 import { type Archive, Refusal } from "../server/storage.ts";
 import { download, duplicateFile, extract, fileAttachment, type Preview } from "./attachments.ts";
-import { collect, due } from "./collect.ts";
+import { analyzeQueue, due, readSources } from "./collect.ts";
 import { initial, media, metadata } from "./model.ts";
 
 type Deps = {
   db: Archive;
+  agentExclusions?: (w: Workspace, p: Project) => ReadonlySet<string>;
+  afterCollect?: (projectId: string) => void;
+  afterTick?: () => void;
   demo: boolean;
   time: () => number;
   today: () => string;
@@ -31,9 +34,16 @@ export function registerAutomation(app: FastifyInstance, deps: Deps) {
   let busy = false,
     closed = false;
   const now = () => new Date(deps.time()).toISOString();
-  const change = (id: string, revision: number, type: string, fn: (p: Project) => void, key: string = randomUUID()) => {
+  const change = (
+    id: string,
+    revision: number,
+    type: string,
+    fn: (p: Project) => void,
+    actor: "owner" | "system",
+    key: string = randomUUID(),
+  ) => {
     const stamp = now();
-    return db.change({ key, id, revision, type, actor: "owner", now: stamp }, (w) => {
+    return db.change({ key, id, revision, type, actor, now: stamp }, (w) => {
       const p = getProject(w, id);
       fn(p);
       return id;
@@ -45,19 +55,64 @@ export function registerAutomation(app: FastifyInstance, deps: Deps) {
     if (w.revision !== revision) throw new Refusal("A obra mudou. Atualize a tela.", 409);
     return { w, p: getProject(w, id) };
   }
+  // Agent dispatch is best-effort. Its errors must not change the outcome of a
+  // collection or prevent startup. A later tick can inspect the committed queue.
+  function notify(callback?: () => void) {
+    if (!callback || closed || deps.demo) return;
+    void Promise.resolve()
+      .then(callback)
+      .catch(() => app.log.warn("Falha ao agendar investigações."));
+  }
   async function run(id: string, revision: number, manual: boolean) {
     if (busy) throw new Refusal("Já existe uma busca em andamento.", 409);
     const { w, p } = verify(id, revision);
     const rules = p.automation?.rules;
     if (!rules) throw Error("Salve as fontes para esta obra em Integrações.");
     const active = () => !closed && deps.get().revision === revision;
+    const actor = manual ? "owner" : "system";
     busy = true;
     try {
-      const { state, files } = await collect(w, p, deps.today(), now(), rules, { ...deps, active });
-      change(id, revision, manual ? "automation.read" : "automation.scheduled", (project) => {
-        project.automation = state;
-        for (const file of files) fileAttachment(project, file, file.meta, db, now());
-      });
+      const { state, files } = await readSources(w, p, deps.today(), now(), rules, { ...deps, active });
+      change(
+        id,
+        revision,
+        manual ? "automation.read" : "automation.scheduled",
+        (project) => {
+          project.automation = state;
+          for (const file of files) fileAttachment(project, file, file.meta, db, now());
+        },
+        actor,
+      );
+
+      // The queue is now durable. Never overwrite it from a stale model response.
+      const committed = deps.get();
+      const project = getProject(committed, id);
+      const current = () => !closed && deps.get().revision === committed.revision;
+      if (rules.ai && state.queue?.length && !state.proposals) {
+        const analysis = await analyzeQueue(
+          committed,
+          project,
+          deps.today(),
+          rules,
+          state,
+          deps.ai,
+          deps.agentExclusions?.(committed, project),
+        );
+        if (analysis && current()) {
+          change(
+            id,
+            committed.revision,
+            "automation.analysis",
+            (target) => {
+              if (target.automation) Object.assign(target.automation, analysis);
+            },
+            actor,
+          );
+        }
+      }
+      // The scheduler dispatches once after *all* projects have been collected.
+      // Starting earlier would invalidate investigations on the very next write.
+      if (manual) notify(() => deps.afterCollect?.(id));
       return { count: state.queue?.length, saved: files.length };
     } catch (error) {
       if (!active()) throw new Refusal("A obra mudou. Atualize e tente novamente.", 409);
@@ -69,12 +124,18 @@ export function registerAutomation(app: FastifyInstance, deps: Deps) {
         )
           ? error.message
           : "Leitura incompleta. Confira os vínculos, a sincronização e o volume de registros. Tente novamente.";
-      change(id, revision, "automation.failed", (project) => {
-        project.automation ??= {};
-        const state = project.automation;
-        state.attempted = now();
-        state.lastError = message;
-      });
+      change(
+        id,
+        revision,
+        "automation.failed",
+        (project) => {
+          project.automation ??= {};
+          const state = project.automation;
+          state.attempted = now();
+          state.lastError = message;
+        },
+        actor,
+      );
       throw new Refusal(message);
     } finally {
       busy = false;
@@ -100,14 +161,21 @@ export function registerAutomation(app: FastifyInstance, deps: Deps) {
       const w = deps.get(),
         p = getProject(w, id);
       if (p.automation?.queue?.some((c) => c.day < cutoff)) {
-        change(id, w.revision, "automation.expire", (project) => {
-          if (!project.automation) return;
-          project.automation.queue = project.automation.queue?.filter((c) => c.day >= cutoff);
-          delete project.automation.proposals;
-        });
+        change(
+          id,
+          w.revision,
+          "automation.expire",
+          (project) => {
+            if (!project.automation) return;
+            project.automation.queue = project.automation.queue?.filter((c) => c.day >= cutoff);
+            delete project.automation.proposals;
+          },
+          "system",
+        );
       }
       if (due(w, p, deps.time())) await run(id, deps.get().revision, false).catch(() => {});
     }
+    notify(deps.afterTick);
   }
   const timer = setInterval(() => void tick().catch(() => {}), 60000);
   timer.unref();
@@ -198,6 +266,7 @@ export function registerAutomation(app: FastifyInstance, deps: Deps) {
             fileAttachment(p, file, meta, db, now());
           }
         },
+        "owner",
         key,
       );
       for (const i of items) previews.delete(i.token);

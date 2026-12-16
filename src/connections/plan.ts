@@ -156,12 +156,13 @@ function failure(code: unknown) {
     return new Refusal("Limite do plano ChatGPT atingido. Confira o uso do plano e os créditos.");
   return new Refusal("O ChatGPT não concluiu a resposta. Confira o modelo ou tente novamente.");
 }
-export async function requestPlan(access: string, body?: string) {
+export async function requestPlan(access: string, body?: string, signal?: AbortSignal) {
   const streaming = body !== undefined;
+  const timeout = AbortSignal.timeout(streaming ? 180000 : 18000);
   const response = await fetch(resource + (streaming ? "/responses" : "/models"), {
     method: streaming ? "POST" : "GET",
     redirect: "error",
-    signal: AbortSignal.timeout(streaming ? 180000 : 18000),
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
     headers: {
       Authorization: "Bearer " + access,
       ...(streaming ? { "Content-Type": "application/json", Accept: "text/event-stream" } : {}),
@@ -182,7 +183,7 @@ export async function requestPlan(access: string, body?: string) {
   return response;
 }
 // Only completed output is passed to the same domain validators used by local previews.
-export async function completed(response: Response) {
+export async function completed(response: Response, signal?: AbortSignal) {
   const reader = response.body?.getReader();
   if (!reader) throw failure(null);
   const decoder = new TextDecoder();
@@ -219,7 +220,12 @@ export async function completed(response: Response) {
       }
     },
   });
+  const cancel = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
   try {
+    signal?.throwIfAborted();
     while (!result) {
       const chunk = await reader.read();
       if (chunk.done) break;
@@ -228,6 +234,7 @@ export async function completed(response: Response) {
       parser.feed(decoder.decode(chunk.value, { stream: true }));
     }
   } finally {
+    signal?.removeEventListener("abort", cancel);
     await reader.cancel().catch(() => {});
   }
   if (!result) throw failure(null);

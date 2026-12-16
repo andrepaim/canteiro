@@ -1,7 +1,9 @@
 import { ArrowRight, Landmark, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
+import { SourceRules } from "../automation/Rules.tsx";
 import type { ModuleProps } from "../domain/types.ts";
 import { api, explain, type Options } from "../intelligence/fields.tsx";
+import { AgentSettings } from "../ui/Agent.tsx";
 import { Badge, Field } from "../ui/common.tsx";
 import { ChatGPT } from "./ChatGPTPanel.tsx";
 import type { PlanView } from "./chatgpt.ts";
@@ -379,6 +381,25 @@ export function Connections(props: ModuleProps) {
               <AccountPicker key={revision} props={props} demo={!!demo} />
             )}
           {!props.project && <p className="muted">Crie uma obra para vincular grupos, contatos e contas.</p>}
+          {props.project && !demo && (
+            <>
+              <SourceRules {...props} />
+              <AgentSettings
+                key={JSON.stringify([
+                  props.workspace.revision,
+                  state.aiEnabled,
+                  state.modelName,
+                  state.chatgpt?.active,
+                  state.model,
+                  state.usingPlan,
+                  state.chatgpt?.model,
+                  state.WhatsApp,
+                  state.Saldo,
+                ])}
+                {...props}
+              />
+            </>
+          )}
         </>
       )}
       {error && (

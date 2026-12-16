@@ -53,6 +53,12 @@ When a client writes “Paguei o sinal”, open **Caixa de entrada → Conferir 
 
 **Project automation** starts in **Integrações → Automação desta obra**. Select the sources, then choose **Buscar novidades**. Review WhatsApp files in **Arquivos**, compare supplier quote revisions and record partial deliveries. In **Financeiro**, match an invoice to the posted bank transaction or split the amount between bills. Scheduled reads, private supplier PDF filing and external AI analysis each have their own controls. [Configure automation and approvals](docs/automation.md).
 
+### Investigate an ambiguous payment with Pi
+
+The optional **Agente da obra** can investigate a settled transaction against open bills and selected WhatsApp messages. It can also check partial deliveries, reported progress and open requests. Canteiro validates the evidence before offering an inbox draft. Importing and confirming are separate owner actions. No agent tool can post money, change stock, send a message or publish to the client.
+
+The server embeds Pi. No separate CLI installation is needed. Manual and scheduled investigations are disabled by default. See the [private server setup](docs/deployment.md#agente-opcional), [contractor walkthrough](docs/automation.md#agente-da-obra) and [implementation and release gates](docs/development.md#pi-agent).
+
 ### Take the diary to the site and share the result
 
 <p align="center">

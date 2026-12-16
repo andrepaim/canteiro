@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { cents, label } from "../domain/common.ts";
 import type { Project, Workspace } from "../domain/types.ts";
-import { fromMovement } from "../intelligence/intake.ts";
-import type { Candidate, MessageEvidence } from "../intelligence/schema.ts";
+import { fromMovement, probableProject } from "../inbox/intake.ts";
+import type { Candidate, MessageEvidence } from "../inbox/schema.ts";
 
 export const categories = [
   "Cotação",
@@ -109,6 +109,20 @@ export function checkLinks(p: Project, r: Rules) {
       ))
   )
     throw Error("Escolha uma conversa direta de fornecedor e habilite documentos.");
+}
+export function shared(w: Workspace, p: Project, rules: Rules) {
+  return !!rules.account && w.projects.some((q) => q.id !== p.id && q.connections?.account?.id === rules.account);
+}
+
+// Check the whole collected set, before filtering missing media or reserving
+// candidates for a different analysis path. Ambiguity requires owner selection.
+export function eligibleForAutomaticAnalysis(w: Workspace, p: Project, rules: Rules, queue: Candidate[]) {
+  return (
+    queue.length <= 100 &&
+    !shared(w, p, rules) &&
+    !rules.chats.some((id) => w.projects.some((q) => q.id !== p.id && q.connections?.chats.some((c) => c.id === id))) &&
+    !queue.some((c) => (probableProject(w, c) ?? p).id !== p.id)
+  );
 }
 export function media(p: Project) {
   const all = new Map<string, MessageEvidence>();

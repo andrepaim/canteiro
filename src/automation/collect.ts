@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 import { runner } from "../../vendor/work-ledger/src/connectors/run.ts";
 import { distance, shift } from "../domain/common.ts";
 import type { Project, Workspace } from "../domain/types.ts";
+import { probableProject } from "../inbox/intake.ts";
+import type { Candidate } from "../inbox/schema.ts";
 import { analyze } from "../intelligence/analyze.ts";
-import { probableProject } from "../intelligence/intake.ts";
 import { read } from "../intelligence/live.ts";
 import type { Options } from "../intelligence/openai.ts";
-import type { Candidate } from "../intelligence/schema.ts";
 import { download, type Preview } from "./attachments.ts";
-import { type Automation, checkLinks, initial, type Rules } from "./model.ts";
+import { type Automation, checkLinks, eligibleForAutomaticAnalysis, initial, type Rules } from "./model.ts";
 
 type Sources = {
   options: () => { WhatsApp: boolean; Saldo: boolean; model: boolean };
@@ -45,17 +45,16 @@ export function merge(w: Workspace, p: Project, items: Candidate[], today: strin
   };
 }
 
-export function shared(w: Workspace, p: Project, rules: Rules) {
-  return !!rules.account && w.projects.some((q) => q.id !== p.id && q.connections?.account?.id === rules.account);
-}
+export { shared } from "./model.ts";
 
-export async function collect(
+// No model access is required to collect or file documents.
+export async function readSources(
   w: Workspace,
   p: Project,
   today: string,
   now: string,
   rules: Rules,
-  deps: Sources,
+  deps: Omit<Sources, "ai">,
   load = read,
   fetchDocument = download,
 ) {
@@ -157,27 +156,51 @@ export async function collect(
   const state: Automation = { ...p.automation, attempted: now, lastRead: now, through: today, queue, skipped, sources };
   const changed = JSON.stringify(queue) !== JSON.stringify(p.automation?.queue);
   if (changed) delete state.proposals;
-  if (rules.ai && queue.length && !state.proposals) {
-    guard();
-    const valid = queue.filter((c) => !c.source?.missing);
-    if (
-      queue.length > 100 ||
-      shared(w, p, rules) ||
-      rules.chats.some((id) => w.projects.some((q) => q !== p && q.connections?.chats.some((c) => c.id === id))) ||
-      queue.some((c) => (probableProject(w, c) ?? p).id !== p.id)
-    ) {
-      errors.push(
-        "Fontes compartilhadas, outra obra provável ou fila grande. Selecione manualmente os registros para análise.",
-      );
-    } else if (valid.length) {
-      try {
-        state.proposals = await analyze(p, today, valid, deps.ai(), "triage");
-      } catch {
-        errors.push("Falha na análise. As fontes locais continuam disponíveis.");
-      }
-    }
-  }
   guard();
   state.lastError = [...new Set(errors)].join(" ");
   return { state, files };
+}
+
+export async function analyzeQueue(
+  w: Workspace,
+  p: Project,
+  today: string,
+  rules: Rules,
+  state: Automation,
+  ai: Sources["ai"],
+  excludes?: ReadonlySet<string>,
+): Promise<Pick<Automation, "proposals" | "lastError"> | undefined> {
+  const queue = state.queue ?? [];
+  if (!rules.ai || !queue.length || state.proposals) return;
+  const warning = (message: string) => ({ lastError: [state.lastError, message].filter(Boolean).join(" ") });
+  if (!eligibleForAutomaticAnalysis(w, p, rules, queue))
+    return warning(
+      "Fontes compartilhadas, outra obra provável ou fila grande. Selecione manualmente os registros para análise.",
+    );
+  const valid = queue.filter((c) => !c.source?.missing && !excludes?.has(c.ref));
+  if (!valid.length) return;
+  try {
+    return { proposals: await analyze(p, today, valid, ai(), "triage") };
+  } catch {
+    return warning("Falha na análise. As fontes locais continuam disponíveis.");
+  }
+}
+
+// Retain the standalone, in-memory API for local callers and fixture replays.
+// The server commits the source snapshot before requesting any analysis.
+export async function collect(
+  w: Workspace,
+  p: Project,
+  today: string,
+  now: string,
+  rules: Rules,
+  deps: Sources,
+  load = read,
+  fetchDocument = download,
+) {
+  const result = await readSources(w, p, today, now, rules, deps, load, fetchDocument);
+  const analysis = await analyzeQueue(w, p, today, rules, result.state, deps.ai);
+  if (!deps.active()) throw Error("Confira a ativação das fontes e as regras da obra.");
+  Object.assign(result.state, analysis);
+  return result;
 }

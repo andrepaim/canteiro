@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import Database from "better-sqlite3";
+import { agentRepository } from "../agent/repository.ts";
 import type { Workspace } from "../domain/types.ts";
 export class Refusal extends Error {
   statusCode: number;
@@ -8,7 +9,14 @@ export class Refusal extends Error {
     this.statusCode = status;
   }
 }
-type Action = { key: string; type: string; id: string; revision: number; actor: "owner" | "client"; now: string };
+type Action = {
+  key: string;
+  type: string;
+  id: string;
+  revision: number;
+  actor: "owner" | "client" | "agent" | "system";
+  now: string;
+};
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
 export function archive(file: string, create: () => Workspace, options: { preserveSessions?: boolean } = {}) {
@@ -27,6 +35,7 @@ export function archive(file: string, create: () => Workspace, options: { preser
     JSON.parse(db.prepare("SELECT content FROM workspace WHERE id=1").pluck().get() as string) as Workspace;
   if (!db.prepare("SELECT 1 FROM workspace").get())
     db.prepare("INSERT OR IGNORE INTO workspace VALUES (1,?)").run(JSON.stringify(create()));
+  const agent = agentRepository(db, read, Refusal);
   const change = db.transaction((a: Action, fn: (w: Workspace) => string) => {
     const existing = db.prepare("SELECT project, actor, kind FROM events WHERE request=?").get(a.key) as
       | { project: string; actor: string; kind: string }
@@ -47,6 +56,7 @@ export function archive(file: string, create: () => Workspace, options: { preser
   });
   return {
     read,
+    agent,
     change: change.immediate,
     events: () => db.prepare("SELECT rev,actor,kind,project,created FROM events ORDER BY rev DESC LIMIT 200").all(),
     put: (project: string, id: string, name: string, mime: string, bytes: Buffer) =>

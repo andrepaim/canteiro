@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { AutomationDefaults, Queue, Related, SourceRules } from "../automation/Rules.tsx";
+import { AutomationDefaults, Queue, Related } from "../automation/Rules.tsx";
 import { shift } from "../domain/common.ts";
 import type { ModuleProps, Page, Project, Send } from "../domain/types.ts";
 import { pending } from "../intelligence/model.ts";
@@ -263,10 +263,7 @@ export function Owner({
             </button>
           </div>
           {page === "connections" ? (
-            <>
-              <Connections {...props} />
-              {p && !demo && <SourceRules {...props} />}
-            </>
+            <Connections {...props} />
           ) : (
             <>
               <Settings state={state} send={send} />
@@ -280,7 +277,7 @@ export function Owner({
     if (page === "summary") return <Dashboard {...props} edit={() => editing(p.id)} />;
     if (["team", "materials", "plan", "schedule"].includes(page)) return <Plan {...props} />;
     if (["budget", "changes", "finance", "history"].includes(page)) return <Finance {...props} />;
-    if (["assistant", "inbox"].includes(page)) return <Intelligence {...props} />;
+    if (["assistant", "inbox"].includes(page)) return <Intelligence {...props} refresh={refresh} />;
     return <Site {...props} state={state} upload={upload} refresh={refresh} />;
   }
   return (

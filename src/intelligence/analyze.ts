@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aliases, eligible as eligibleBill, folded, textFilter } from "../application/evidence.ts";
 import { day, distance, money } from "../domain/common.ts";
 import type { Project, Suggestion } from "../domain/types.ts";
 import { accounts } from "../finance/model.ts";
@@ -64,41 +65,6 @@ const contextual = [
   "Só proponha alteração de escopo, compra, avanço ou prazo com todos os dados explícitos. Não invente preço, data, quantidade, responsabilidade, decisão ou status. Use apenas IDs de tarefas ou pedidos disponíveis. Datas AAAA-MM-DD e dinheiro em centavos inteiros.",
   "Mensagens não comprovam pagamentos. Não use keep ou link em mensagens. Para cada movimento bancário retorne uma linha keep ou link com alvo de eligible e supporting vazio. Códigos P e V iguais indicam contraparte e valor coincidentes. Não infira valores de códigos. dayOffset é relativo a hoje. Use related para associar mensagem a movimento ou null.",
 ].join(" ");
-function aliases<T>() {
-  const values = new Map<T, number>();
-  return (value: T) => {
-    if (!values.has(value)) values.set(value, values.size + 1);
-    return values.get(value);
-  };
-}
-
-function folded(s: string) {
-  return s.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-function textFilter(p: Project, items: Candidate[]) {
-  // Only WhatsApp messages and public work labels use free text. Bank rows use a separate allowlist below.
-  const secrets = [
-    p.client,
-    p.name,
-    p.address,
-    ...p.planning.workers.map((w) => w.name),
-    ...p.planning.suppliers.map((s) => s.name),
-  ];
-  for (const item of items) {
-    secrets.push(item.author, item.ref);
-    if (item.suggestion.kind === "payment")
-      secrets.push(item.suggestion.memo, item.suggestion.party, item.ref.replace(/^saldo:/, ""));
-  }
-  const blocked = new Set(secrets.flatMap((s) => folded(s).split(/[^\p{L}\d]+/u)).filter((s) => s.length > 2));
-  return (s: string) =>
-    s
-      .replace(/(?:https?:\/\/|www\.)\S+|\S+@\S+|\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi, "[contato]")
-      .replace(/\b(?:cpf|cnpj|rg|ag[eê]ncia|conta|chave\s*pix|cep)\s*[:#-]?\s*[\w./-]+/gi, "[dado]")
-      .replace(/(?:\+?\d[\s()./-]*){7,}/g, "[número] ")
-      .replace(/\b(?:rua|avenida|travessa|alameda|av\.)\s+[^,;\n]{2,90}(?:,?\s*\d+)?/gi, "[endereço]")
-      .replace(/[\p{L}\d]+/gu, (token) => (blocked.has(folded(token)) ? "[privado]" : token));
-}
-
 function prompt(p: Project, items: Candidate[], today: string) {
   const clean = textFilter(p, items);
   const parties = aliases<string>(),
@@ -164,7 +130,7 @@ function prompt(p: Project, items: Candidate[], today: string) {
       };
     }
     const eligible = Array.from(bills)
-      .filter(([, b]) => b.direction === s.direction && b.open >= s.amount)
+      .filter(([, b]) => eligibleBill(b, s))
       .sort(([, a], [, b]) => Number(b.open === s.amount) - Number(a.open === s.amount))
       .slice(0, 15)
       .map(([target, b]) => ({ target, kind: b.kind, party: party(b.party), open: amount(b.open) }));

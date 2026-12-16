@@ -2,7 +2,7 @@ import { z } from "zod";
 import { applyAutomation, clearReviewed, defaultsSchema, moveTransaction } from "../automation/model.ts";
 import { bind } from "../connections/model.ts";
 import * as finance from "../finance/model.ts";
-import * as intelligence from "../intelligence/model.ts";
+import * as inbox from "../inbox/model.ts";
 import * as planning from "../planning/model.ts";
 import * as site from "../site/model.ts";
 import { cents, isoDate, label, shift } from "./common.ts";
@@ -32,7 +32,7 @@ function blank(id: string, today: string): Project {
     planning: planning.empty(),
     finance: finance.empty(),
     site: site.empty(),
-    inbox: intelligence.empty(),
+    inbox: inbox.empty(),
     files: [],
   };
 }
@@ -65,14 +65,14 @@ export function createWorkspace(today: string, id: () => string, seed = false, s
       planning.seed(ctx);
       finance.seed(ctx);
       site.seed(ctx);
-      if (project.status !== "Entregue") intelligence.seed(ctx);
+      if (project.status !== "Entregue") inbox.seed(ctx);
     }
   }
   return workspace;
 }
 export function alerts(p: Project, w: Workspace, today: string): Alert[] {
   const items = [...planning.alerts(p, w, today), ...finance.alerts(p, w, today), ...site.alerts(p, today)];
-  const count = intelligence.pending(p);
+  const count = inbox.pending(p);
   if (count)
     items.push({ title: "Conferir novas sugestões", detail: count + " para revisar", page: "inbox", tone: "info" });
   const order = { danger: 0, warn: 1, info: 2 };
@@ -128,7 +128,7 @@ export function applyOwner(
   } else if (type === "automation.move") moveTransaction(workspace, project, data);
   else if (type.startsWith("automation.")) applyAutomation(project, type, data);
   else if (type.startsWith("connection.")) bind(project, type, data);
-  else if (type.startsWith("ai.")) intelligence.apply(ctx, type, data);
+  else if (type.startsWith("ai.")) inbox.apply(ctx, type, data);
   else throw Error("Comando desconhecido.");
   if (type === "ai.import" || type === "ai.triage") clearReviewed(workspace, project);
   return project.id;

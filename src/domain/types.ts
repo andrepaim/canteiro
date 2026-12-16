@@ -1,7 +1,7 @@
 import type { Automation, Intake, initial } from "../automation/model.ts";
 import type { Connections } from "../connections/model.ts";
 import type { Finance } from "../finance/model.ts";
-import type { Inbox } from "../intelligence/model.ts";
+import type { Inbox } from "../inbox/model.ts";
 import type { Planning } from "../planning/model.ts";
 import type { Site } from "../site/model.ts";
 export interface Project {

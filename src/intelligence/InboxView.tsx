@@ -3,7 +3,9 @@ import { useState } from "react";
 import { brl, day } from "../domain/common.ts";
 import type { Project, Suggestion } from "../domain/types.ts";
 import { targets } from "../finance/model.ts";
+import { deliveryReplies } from "../inbox/delivery.ts";
 import { tasks } from "../planning/model.ts";
+import { AgentInbox } from "../ui/Agent.tsx";
 import { Badge, Empty, Field, Modal } from "../ui/common.tsx";
 import { Currency, NumberInput, type Props, Text } from "./fields.tsx";
 import { Import } from "./Import.tsx";
@@ -34,6 +36,22 @@ function Evidence({ entry: e, p }: { entry: Entry; p: Project }) {
             .map((m) => (
               <Message key={m.ref} message={m} />
             ))}
+        </details>
+      )}
+      {!!e.relatedMessages?.length && (
+        <details>
+          <summary>Referências da investigação</summary>
+          {e.relatedMessages.map((ref) => {
+            const message =
+              p.inbox.messages?.find((m) => m.ref === ref) ?? p.automation?.queue?.find((m) => m.ref === ref);
+            return (
+              <p key={ref}>
+                {message
+                  ? [day(message.day), message.author, message.text].join(" · ")
+                  : "Mensagem indisponível na fila temporária."}
+              </p>
+            );
+          })}
         </details>
       )}
       {e.context && <small>{e.context}</small>}
@@ -70,8 +88,10 @@ function Edit({
   set,
   today,
   bank,
+  investigation,
 }: {
   bank: boolean;
+  investigation: boolean;
   p: Project;
   s: Suggestion;
   set: (s: Suggestion) => void;
@@ -98,9 +118,19 @@ function Edit({
               label="Vincular ao financeiro"
               hint="Se já houver uma baixa manual compatível, o sistema associa o extrato a ela. Confira valor e contraparte."
             >
-              <select value={s.targetId || ""} onChange={(e) => set({ ...s, targetId: e.target.value || undefined })}>
-                <option value="">{s.direction === "in" ? "Recebimento do cliente" : "Despesa avulsa"}</option>
-                {s.targetId && !list.some((t) => t.id === s.targetId) && (
+              <select
+                required={investigation}
+                value={investigation && !list.some((t) => t.id === s.targetId) ? "" : s.targetId || ""}
+                onChange={(e) => set({ ...s, targetId: e.target.value || undefined })}
+              >
+                <option value="">
+                  {investigation
+                    ? "Escolha uma conta para confirmar"
+                    : s.direction === "in"
+                      ? "Recebimento do cliente"
+                      : "Despesa avulsa"}
+                </option>
+                {!investigation && s.targetId && !list.some((t) => t.id === s.targetId) && (
                   <option value={s.targetId}>Verificar vínculo anterior</option>
                 )}
                 {list.map((t) => (
@@ -226,7 +256,14 @@ function Review({ entry, close, project, send, today, workspace, go }: Props & {
           </fieldset>
         )}
         <div className="form-grid">
-          <Edit bank={entry.origin === "Saldo"} p={project} today={today} s={s} set={set} />
+          <Edit
+            investigation={entry.preparedBy === "agent"}
+            bank={entry.origin === "Saldo"}
+            p={project}
+            today={today}
+            s={s}
+            set={set}
+          />
           {s.kind === "delay" && <DelayImpact p={project} workspace={workspace} s={s} />}
           {s.kind === "payment" && entry.origin === "Saldo" && (
             <button
@@ -254,7 +291,7 @@ function Review({ entry, close, project, send, today, workspace, go }: Props & {
   );
 }
 
-export function InboxView(props: Props) {
+export function InboxView(props: Props & { refresh: () => Promise<void> }) {
   const { project: p } = props;
   const [modal, open] = useState("");
   const [history, set] = useState(false);
@@ -297,6 +334,7 @@ export function InboxView(props: Props) {
           </button>
         </section>
       )}
+      {props.options.demo === false && <AgentInbox {...props} imported={() => set(false)} />}
       {!!p.inbox.messages?.length && (
         <details className="card">
           <summary>Conversas do WhatsApp ({p.inbox.messages.length})</summary>
@@ -307,6 +345,20 @@ export function InboxView(props: Props) {
           </div>
         </details>
       )}
+      {deliveryReplies(p).map(({ entry, item }) => (
+        <details key={item.ref} className="card">
+          <summary>Conferir resposta sobre uma entrega · {day(item.day)}</summary>
+          <p>
+            {entry.status} · {entry.text}
+          </p>
+          <p>
+            {item.author} · {item.text}
+          </p>
+          <small>
+            Confira a fila e o estoque antes de lançar outra quantidade. A resposta não altera a entrega anterior.
+          </small>
+        </details>
+      ))}
       <Followups {...props} />
       <div className="tabs">
         <button type="button" className={history ? "" : "active"} onClick={() => set(false)}>
@@ -337,6 +389,7 @@ export function InboxView(props: Props) {
                   <Badge tone={history ? (e.status === "Confirmada" ? "good" : "neutral") : "info"}>
                     {history ? e.status : labels[e.suggestion.kind]}
                   </Badge>
+                  {e.preparedBy === "agent" && <Badge>Agente da obra</Badge>}
                   <small>
                     {e.origin} · {day(e.day)} · {e.author}
                   </small>

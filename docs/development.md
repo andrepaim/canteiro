@@ -62,3 +62,28 @@ flowchart LR
 | Publication, photos, warranty, acceptance and client decisions | [Domain](../tests/domain.test.ts), [site](../tests/site.test.ts), [browser](../e2e/site.spec.ts) |
 
 For a first trial, follow the [pilot checklist](usage.md#piloto). Only use invented examples in public issues, screenshots and CI logs.
+
+## Pi agent
+
+Read the [refactor plan](pi-agent-refactor.md), [operator settings](deployment.md#agente-opcional) and [contractor instructions](automation.md#agente-da-obra). The two server switches default off. Pi is a server dependency. Run commands with the project's pinned Node version.
+
+### Application boundary
+
+The application owns the project and all confirmed changes. [Inbox](../src/inbox/model.ts) handles proposals, edits and approvals. The former intelligence paths re-export the local modules for compatibility. [Collection](../src/automation/collect.ts) commits the queue before requesting any optional model work. A failed investigation leaves the owner free to work locally. [Boundary tests](../tests/agent-core-boundaries.test.ts) follow runtime imports from the application and browser entry points.
+
+[Agent routes](../src/agent/routes.ts) use the server's existing owner session and origin checks. Read a project's capabilities, permissions, today's usage and recent runs with `GET /api/agent?projectId=…`. A POST to `/api/agent/settings` binds the opt-in to the displayed account, model, project links and automation rules after a two-request synthetic probe. A POST to `/api/agent/runs` takes a project, current revision, binding, UUID request key, task, selected references and explicit consent. The server constructs the actual evidence from its queue. Check a run through `GET /api/agent/runs/:id?projectId=…` and post to its `cancel` or `import` subresource. Import only accepts a project, current revision and an optional request to prepare a separate delivery reminder.
+
+[The harness](../src/agent/harness.ts) creates a fresh investigation and loads [Pi](../src/agent/runtime/pi.ts) on demand. The adapter uses Pi agent core and Pi AI events with Canteiro's [account-bound Responses transport](../src/agent/providers.ts). It accepts completed tool calls and replays encrypted continuation items in memory. It has no coding tools or provider auto-discovery. Production limits per investigation are 60 seconds, four request attempts including authorization retries, eight tool calls, 32 KiB per request and 2,048 output tokens per response. The watchdog, owner cancellation and policy checks can stop a run. Failed or uncertain completions require explicit manual retry. The daily quota counts investigations, not money. Provider usage totals are available only when reported.
+
+[Evidence projections](../src/application/evidence.ts) return temporary handles and limited, filtered context. [Tools](../src/agent/tools.ts) validate reads and an in-memory finding. All relevant reads are required for a positive suggestion. [Review](../src/application/review.ts) reconstitutes the candidate from the original evidence. A bank statement anchors the financial fields. The owner may edit the target. Payment context points to selected messages while available. A second review action is required to post a payment, add stock, update progress or create an open follow-up.
+
+[Jobs](../src/agent/jobs.ts) use the existing minute timer. Scheduling requires both server switches, a per-project grant, an interval, automatic analysis permission, fresh source sync and an eligible unshared queue. The worker processes one investigation at a time. Per-project quotas use the São Paulo day. A hash of the primary evidence prevents automatic repeat billing on unrelated workspace changes. A separate snapshot hash invalidates mismatched findings. Concurrent workspace changes stop an in-flight run. An owner can import an unchanged finished finding at a newer workspace revision after local revalidation. No database transaction spans a model call.
+
+[Private tables](../src/agent/repository.ts) hold authorizations, leases, deduplication keys, short-lived findings, usage and activity. A restart interrupts unfinished manual work and abandons in-flight leases. Queued scheduled work is rechecked. Owner import and marking the run imported share one immediate SQLite transaction. Source expiry and cancellation remove temporary findings. Keep one process per installation. Backup copies preserve imported records while removing grants and pending work.
+
+### Reproducing validation
+
+- Run `npm run check` on a clean install. [Browser scenarios](../e2e/agent.spec.ts) use isolated data, local connector fixtures, synthetic responses and a real Pi loop. The real sign-in, live provider and real contacts are outside CI.
+- Run `npx vitest run tests/agent-evaluation.test.ts` to replay eight labeled payment cases. The scripted provider picks the first bill even with contradictions. This measures deterministic validation under bad suggestions. It cannot estimate model accuracy or human review time.
+- Run `npm run mutate` for the existing currency, date and portal gate. Run `npm run mutate:agent` for the separate scheduling policy baseline. The latter uses the dedicated policy fixtures and writes `reports/mutation/agent.json`.
+- For the live pilot, obtain consent and a budget before enabling the test account. Use manual mode first. Compare the same authorized cases, log correct and wrong links, abstentions, corrections, review times and provider usage, and apply the [release gates](pi-agent-refactor.md#8-release-and-rollback). Keep the scheduled switch off until the pilot meets those gates. Disable new work and preserve confirmed records if the pilot fails.

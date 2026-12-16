@@ -5,7 +5,7 @@ import { api, type Options } from "./fields.tsx";
 import { InboxView } from "./InboxView.tsx";
 import "./intelligence.css";
 
-export function View(props: ModuleProps) {
+export function View(props: ModuleProps & { refresh: () => Promise<void> }) {
   const [options, setOptions] = useState<Options>();
   useEffect(() => {
     api<Options>("settings")

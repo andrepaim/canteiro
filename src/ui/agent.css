@@ -1,0 +1,65 @@
+.agent-tasks,
+.agent-options {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  padding: 12px;
+}
+.agent-tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+}
+.agent-tasks legend,
+.agent-options legend {
+  font-weight: 650;
+  font-size: 13px;
+}
+.agent-limit input {
+  max-width: 95px;
+}
+.agent-inbox h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.agent-options .ai-preview {
+  max-height: 28dvh;
+  overscroll-behavior: contain;
+}
+.agent-run,
+.agent-info,
+.agent-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-run {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.agent-run + .agent-run {
+  margin-top: 12px;
+}
+.agent-info {
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--bg);
+}
+.agent-record {
+  font-size: 13px;
+  font-weight: 400;
+  white-space: pre-line;
+  gap: 3px;
+}
+.agent-record + .agent-record {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.agent-run .agent-info {
+  max-height: 32dvh;
+  overflow-y: auto;
+}
