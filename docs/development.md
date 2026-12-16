@@ -4,10 +4,11 @@
 
 ## Reproduce the checks
 
-Use Node 22.23.1 from `.mise.toml` and `mise.lock`, or install that release directly. With a fresh checkout, run the following commands.
+Use Node 22.23.1 from `.mise.toml` and `mise.lock`, or install that release directly. Install the [isolated PDF readers and Portuguese OCR data](extraction.md#instalação-no-servidor) on Linux. With a fresh checkout, run the following commands.
 
 ```bash
 npm ci
+npm run inventory -- --check
 npx playwright install --with-deps --only-shell chromium
 npm run check
 npm run mutate
@@ -17,16 +18,16 @@ npm audit --omit=dev
 
 Use `npx playwright install --only-shell chromium` if browser system dependencies are already installed. `npm run check` runs Biome, strict TypeScript, Vitest, Vite and the Chromium scenarios. `npm run format` formats source and tests. Run `npm run build` before testing UI changes or starting the server. Restart the process after server changes.
 
-[GitHub Actions](../.github/workflows/ci.yml) runs on every pull request, pushes to main and manual dispatch. New commits cancel the previous run for the same ref. The `check` job installs the locked dependencies, lints, typechecks, runs Vitest, builds the app, runs both Playwright projects in Chromium and audits production dependencies. Two parallel Stryker jobs enforce a 100% score for the targeted modules. One checks [currency and dates](../src/domain/common.ts) and [client visibility](../src/domain/portal.ts). The other checks the [agent scheduling policy](../src/agent/schedule.ts).
+[GitHub Actions](../.github/workflows/ci.yml) runs on every pull request, pushes to main and manual dispatch. New commits cancel the previous run for the same ref. The `check` job installs the locked dependencies, lints, typechecks, runs Vitest, builds the app, runs both Playwright projects in Chromium and audits production dependencies. Two parallel Stryker jobs enforce a 100% score for the targeted modules. One checks [currency and dates](../src/domain/common.ts) and [client visibility](../src/domain/portal.ts). The other checks the [agent scheduling policy](../src/agent/schedule.ts) and [operator authorization](../src/operator/authorization.ts).
 
 ### Browser scenarios
 
-Run `npm run build` first. Use `npm run test:e2e` to run all 53 scenarios, or select a Playwright project.
+Run `npm run build` first. Use `npm run test:e2e` to run all 60 scenarios, or select a Playwright project.
 
 | Command | Coverage |
 | --- | --- |
 | `npm run test:e2e -- --project=app` | 20 existing scenarios, including [five viewport widths](../e2e/layout.spec.ts), [restart and concurrent edits](../e2e/restart.spec.ts) and [PIX investigations](../e2e/agent.spec.ts) |
-| `npm run test:e2e -- --project=audit` | 33 isolated scenarios in [e2e/audit](../e2e/audit) |
+| `npm run test:e2e -- --project=audit` | 40 isolated scenarios in [e2e/audit](../e2e/audit) |
 | `npm run test:e2e -- --list` | List every case without opening a browser |
 
 The app project uses one worker to serialize tests that share the demo on port 4367. Override the port with `CANTEIRO_TEST_PORT`. Each audit test starts a separate loopback server on a system-assigned port. This lets Playwright run independent cases concurrently without sharing project records. The private servers use temporary data directories and synthetic credentials. No live WhatsApp, Saldo or OpenAI account is required.
@@ -39,6 +40,8 @@ The app project uses one worker to serialize tests that share the demo on port 4
 | [Assistant shortcuts, Saldo imports and field reports](../e2e/audit/inbox.spec.ts) | 3 |
 | [Independent authenticated sessions](../e2e/audit/sessions.spec.ts) | 3 |
 | [Agent investigations, permissions, duplicate requests and scheduling](../e2e/audit/agent-fields.spec.ts) | 7 |
+| [Contract import, client visibility, installment review and private costs](../e2e/audit/contracts.spec.ts) | 3 |
+| [Operator permissions, reviewed and automatic changes, PDF handoff](../e2e/audit/operator.spec.ts) | 4 |
 
 The two scheduler scenarios run across the server's real one-minute interval. They check that a paused workspace stays idle and an enabled one prepares a suggestion without importing or paying anything. To debug a failed local run, open its trace with `npx playwright show-trace <path-to-trace.zip>`. Browser emulation cannot verify phone camera hardware or microphone permissions.
 
@@ -103,9 +106,15 @@ The application owns the project and all confirmed changes. [Inbox](../src/inbox
 
 [Private tables](../src/agent/repository.ts) hold authorizations, leases, deduplication keys, short-lived findings, usage and activity. A restart interrupts unfinished manual work and abandons in-flight leases. Queued scheduled work is rechecked. Owner import and marking the run imported share one immediate SQLite transaction. Source expiry and cancellation remove temporary findings. Keep one process per installation. Backup copies preserve imported records while removing grants and pending work.
 
+### Operator and document import
+
+The [operator](../src/operator/routes.ts) and [contract wizard](../src/operator/contractRoutes.ts) register authenticated routes alongside the existing investigations. Private grants, runs, receipts and temporary imports use the workspace database. [Backup](../src/server/backup.ts) strips temporary work and permissions. Existing investigations reserve scheduled evidence first, followed by eligible operator requests, then conventional triage.
+
+When adding an action, update the [registry](../src/operator/registry.ts), its query or proposal schema, effect classification and policy tests. Run `npm run inventory` and inspect the [generated report](operator-registry.md). CI builds an in-memory server and compares the registered routes and capability metadata to this report. See the [implementation map](operator-agent.md#implementation-on-this-branch) for the pilot gates and boundaries.
+
 ### Reproducing validation
 
 - Run `npm run check` on a clean install. [Browser scenarios](../e2e/agent.spec.ts) use isolated data, local connector fixtures, synthetic responses and a real Pi loop. The real sign-in, live provider and real contacts are outside CI.
 - Run `npx vitest run tests/agent-evaluation.test.ts` to replay eight labeled payment cases. The scripted provider picks the first bill even with contradictions. This measures deterministic validation under bad suggestions. It cannot estimate model accuracy or human review time.
-- Run `npm run mutate` for the existing currency, date and portal gate. Run `npm run mutate:agent` for the separate scheduling policy gate. The latter uses the dedicated policy fixtures and writes `reports/mutation/agent.json`.
+- Run `npm run mutate` for the existing currency, date and portal gate. Run `npm run mutate:agent` for the separate scheduling, approval, visibility and duplicate protection gate. The latter uses the dedicated policy fixtures and writes `reports/mutation/agent.json`.
 - For the live pilot, obtain consent and a budget before enabling the test account. Use manual mode first. Compare the same authorized cases, log correct and wrong links, abstentions, corrections, review times and provider usage, and apply the [release gates](pi-agent-refactor.md#8-release-and-rollback). Keep the scheduled switch off until the pilot meets those gates. Disable new work and preserve confirmed records if the pilot fails.

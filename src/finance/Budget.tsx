@@ -42,6 +42,7 @@ function Editor({ project: p, close, send, line }: FormProps & { line?: Line }) 
           unit: r("unit"),
           quantity: decimal(r("quantity")),
           unitCost: readMoney(r("cost")),
+          costUnknown: line?.costUnknown && !r("cost").trim() ? true : undefined,
           unitPrice: readMoney(r("price")),
           rate: readMoney(r("rate")),
           source: r("source"),
@@ -75,7 +76,12 @@ function Editor({ project: p, close, send, line }: FormProps & { line?: Line }) 
           required
         />
       </Field>
-      <Cash label="Custo unitário (R$)" name="cost" value={line?.unitCost} />
+      <Cash
+        label="Custo unitário (R$)"
+        name="cost"
+        required={!line?.costUnknown || mode !== "fixed"}
+        value={line?.costUnknown ? undefined : line?.unitCost}
+      />
       {mode !== "pass" && (
         <Cash
           label={mode === "admin" ? "Base por unidade (R$)" : "Preço unitário (R$)"}
@@ -161,6 +167,7 @@ function Preview({ proposal: q, close }: FormProps & { proposal: Proposal }) {
         </p>
       )}
       <p>Vencimento do saldo em {day(q.due)}.</p>
+      {q.external && <p>Contrato externo assinado em {day(q.external.signed)}.</p>}
       <p className="fin-terms">{q.terms}</p>
       <div className="fin-sign">
         <span>{p.client}</span>
@@ -187,18 +194,25 @@ function Control({ project: p }: ModuleProps) {
   const rows = [...phases(p), { id: "", name: "Geral" }]
     .map((t) => {
       const local = costs.filter((c) => c.phaseId === t.id);
-      const { cost: estimate, price, margin } = quoteTotals(current.lines.filter((l) => l.phaseId === t.id));
+      const {
+        cost: estimate,
+        price,
+        margin,
+        costUnknown,
+      } = quoteTotals(current.lines.filter((l) => l.phaseId === t.id));
       return {
         id: t.id,
         name: t.name,
+        ceiling: p.finance.costCeilings?.find((c) => c.phaseId === t.id)?.limit,
         estimate,
         price,
         margin,
+        costUnknown,
         committed: total(local.map((c) => Math.max(c.committed, c.actual))),
         actual: total(local.map((c) => c.actual)),
       };
     })
-    .filter((t) => t.price || t.estimate || t.committed || t.actual);
+    .filter((t) => t.price || t.estimate || t.committed || t.actual || t.ceiling !== undefined);
   return (
     <section className="card stack">
       <div>
@@ -208,7 +222,7 @@ function Control({ project: p }: ModuleProps) {
       <div className="fin-metrics">
         <div>
           <small>Orçado com adicionais</small>
-          <strong>{brl(s.estimated)}</strong>
+          <strong>{s.costUnknown ? "Incompleto" : brl(s.estimated)}</strong>
         </div>
         <div>
           <small>Comprometido</small>
@@ -220,7 +234,9 @@ function Control({ project: p }: ModuleProps) {
         </div>
         <div>
           <small>Previsão final</small>
-          <strong className={s.forecastCost > s.estimated ? "negative" : ""}>{brl(s.forecastCost)}</strong>
+          <strong className={s.forecastCost > s.estimated ? "negative" : ""}>
+            {s.costUnknown ? "A conferir" : brl(s.forecastCost)}
+          </strong>
         </div>
       </div>
       {!!rows.length && (
@@ -239,11 +255,21 @@ function Control({ project: p }: ModuleProps) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.name}</td>
+                  <td>
+                    {r.name}
+                    {r.ceiling !== undefined && (
+                      <div>
+                        <small className={r.committed > r.ceiling ? "negative" : ""}>
+                          Limite interno · {brl(r.ceiling)}
+                          {r.committed > r.ceiling && ` · excedido em ${brl(r.committed - r.ceiling)}`}
+                        </small>
+                      </div>
+                    )}
+                  </td>
                   <td data-label="Preço de venda">{brl(r.price)}</td>
-                  <td data-label="Custo orçado">{brl(r.estimate)}</td>
+                  <td data-label="Custo orçado">{r.costUnknown ? "Incompleto" : brl(r.estimate)}</td>
                   <td data-label="Margem orçada" className={r.margin < 0 ? "negative" : ""}>
-                    {r.price ? pct(r.margin) : "—"}
+                    {r.price && !r.costUnknown ? pct(r.margin) : "—"}
                   </td>
                   <td data-label="Comprometido" className={r.committed > r.estimate ? "negative" : ""}>
                     {brl(r.committed)}
@@ -257,7 +283,7 @@ function Control({ project: p }: ModuleProps) {
       )}
       <small className="muted">
         Adicionais aprovados entram no total da obra, sem distribuição por etapa. Previsão de desembolso próprio
-        restante de {brl(s.remaining)}.
+        restante {s.costUnknown ? "indisponível enquanto houver custos em aberto" : "de " + brl(s.remaining)}.
       </small>
     </section>
   );
@@ -321,19 +347,27 @@ export function Budget(props: ModuleProps) {
           value={base ? current.price : quote.price}
           hint={base ? `Original de ${brl(quote.price)}` : "Aguardando aprovação"}
         />
-        <Stat label="Custo orçado" value={current.cost} hint="Sem reembolsos" />
+        <Stat label="Custo orçado" value={current.costUnknown ? "Incompleto" : current.cost} hint="Sem reembolsos" />
         <Stat
           label="Resultado previsto"
-          value={base ? current.price - s.forecastCost : quote.price - quote.cost}
+          value={current.costUnknown ? "—" : base ? current.price - s.forecastCost : quote.price - quote.cost}
           hint={base ? "Sobre o custo final previsto" : "Sobre o custo orçado"}
         />
         <Stat
           label="Margem prevista"
-          value={pct(base ? s.margin : quote.margin)}
+          value={current.costUnknown ? "—" : pct(base ? s.margin : quote.margin)}
           tone={(base ? s.margin : quote.margin) < 0 ? "negative" : "positive"}
           hint={`Reembolsos à parte · ${brl(quote.pass)}`}
         />
       </div>
+      {current.costUnknown && (
+        <p className="card">
+          O contrato não informa todos os custos internos.{" "}
+          {base
+            ? "A margem permanece indisponível. Acompanhe os custos realizados por etapa."
+            : "Preencha os valores em aberto para calcular a margem."}
+        </p>
+      )}
       <CostReview {...props} />
       {pending && (
         <div className="card row">
@@ -412,11 +446,11 @@ export function Budget(props: ModuleProps) {
                       <td data-label="Quantidade">
                         {l.quantity.toLocaleString("pt-BR")} {l.unit}
                       </td>
-                      <td data-label="Custo unit.">{brl(l.unitCost)}</td>
-                      <td data-label="Custo total">{brl(v.cost)}</td>
+                      <td data-label="Custo unit.">{l.costUnknown ? "A informar" : brl(l.unitCost)}</td>
+                      <td data-label="Custo total">{l.costUnknown ? "—" : brl(v.cost)}</td>
                       <td data-label="Preço total">{l.mode === "pass" ? "À parte" : brl(v.price)}</td>
                       <td data-label="Margem" className={v.price < v.cost && l.mode !== "pass" ? "negative" : ""}>
-                        {v.price ? pct(((v.price - v.cost) * 100) / v.price) : "—"}
+                        {v.price && !l.costUnknown ? pct(((v.price - v.cost) * 100) / v.price) : "—"}
                       </td>
                       {!base && (
                         <td>
@@ -510,14 +544,14 @@ export function Budget(props: ModuleProps) {
             <p>O cliente poderá decidir sobre o valor de {brl(quote.price)} no portal.</p>
           </div>
           <Field label="Vencimento do saldo">
-            <input type="date" name="due" defaultValue={p.end} required />
+            <input type="date" name="due" defaultValue={p.draftProposal?.due ?? p.end} required />
           </Field>
           <div className="full">
             <Field label="Condições para o cliente">
               <textarea
                 name="terms"
                 maxLength={2000}
-                defaultValue={p.finance.proposals.at(-1)?.terms}
+                defaultValue={p.draftProposal?.terms ?? p.finance.proposals.at(-1)?.terms}
                 placeholder="Prazo, medições e exclusões"
               />
             </Field>

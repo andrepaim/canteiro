@@ -1,6 +1,6 @@
 # Canteiro operator capability inventory
 
-[Operator plan](operator-agent.md) · [Individual permissions and conditional autonomy matrix](operator-permissions.md) · Baseline `b83fb7d` · Proposed exposure, pending implementation
+[Operator plan](operator-agent.md) · [Individual permissions and conditional autonomy matrix](operator-permissions.md) · Baseline `b83fb7d` · [Generated registry and HTTP inventory](operator-registry.md)
 
 This is the starting checklist for the application registry. It covers the 18 [owner pages](../src/ui/Owner.tsx), 61 named commands reachable through [applyOwner](../src/domain/workspace.ts), and operations that bypass that dispatcher. A page can have several permission levels. Existing command names identify the business behavior to preserve. They are never arguments to a general model tool.
 

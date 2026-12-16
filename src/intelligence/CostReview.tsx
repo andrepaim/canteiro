@@ -121,7 +121,7 @@ export function CostReview({ project: p, workspace, send, go, today }: ModulePro
               <>
                 <small>
                   Margem simulada da proposta {base ? "original " : ""}com apenas esta troca ·{" "}
-                  {totals.price
+                  {totals.price && !totals.costUnknown
                     ? margin(totals.price, total([totals.cost, delta])).toLocaleString("pt-BR") + "%"
                     : "sem preço de venda"}
                 </small>

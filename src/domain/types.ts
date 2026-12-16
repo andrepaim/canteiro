@@ -17,6 +17,7 @@ export interface Project {
   description: string;
   planning: Planning;
   finance: Finance;
+  draftProposal?: { terms: string; due: string };
   inbox: Inbox;
   site: Site;
   files: FileRef[];

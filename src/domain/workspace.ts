@@ -130,6 +130,7 @@ export function applyOwner(
   else if (type.startsWith("connection.")) bind(project, type, data);
   else if (type.startsWith("ai.")) inbox.apply(ctx, type, data);
   else throw Error("Comando desconhecido.");
+  if (type === "finance.propose") delete project.draftProposal;
   if (type === "ai.import" || type === "ai.triage") clearReviewed(workspace, project);
   return project.id;
 }

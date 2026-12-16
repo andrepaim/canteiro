@@ -55,6 +55,7 @@ export function archive(file: string, create: () => Workspace, options: { preser
     return project;
   });
   return {
+    sql: db,
     read,
     agent,
     change: change.immediate,

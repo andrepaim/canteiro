@@ -216,17 +216,21 @@ export function answer(question: string, p: Project, workspace: Workspace, today
           brl(totals.received) +
           " · a receber " +
           brl(totals.receivable),
-        "Custo estimado de " +
+        (totals.costUnknown ? "Custos informados até agora " : "Custo estimado de ") +
           brl(totals.estimated) +
           " · comprometido " +
           brl(totals.committed) +
           " · realizado " +
           brl(totals.actual),
-        `Custo final previsto de ${brl(totals.forecastCost)} · resta gastar ${brl(totals.remaining)}`,
+        totals.costUnknown
+          ? "Custo previsto incompleto."
+          : `Custo final previsto de ${brl(totals.forecastCost)} · resta gastar ${brl(totals.remaining)}`,
         `Pago ${brl(totals.paid)} · a pagar ${brl(totals.payable)}`,
-        totals.price
-          ? `Margem prevista de ${totals.margin.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
-          : "Margem indefinida sem preço contratado.",
+        totals.costUnknown
+          ? "Margem indisponível até informar os custos."
+          : totals.price
+            ? `Margem prevista de ${totals.margin.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
+            : "Margem indefinida sem preço contratado.",
       ],
       page: "finance",
     };

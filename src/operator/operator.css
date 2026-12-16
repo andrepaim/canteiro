@@ -1,0 +1,105 @@
+.op {
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+}
+.op summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+.op summary svg {
+  color: var(--accent);
+  margin-inline: 5px;
+}
+.op[open] > summary,
+.op details[open] > summary {
+  margin-bottom: 16px;
+}
+.op summary .badge {
+  margin-inline-start: 10px;
+}
+.op-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.op-inset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.op-inset .actions input[type="number"] {
+  max-width: 80px;
+}
+.op-option {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.op-option input {
+  flex: none;
+  margin-top: 2px;
+}
+.op-rule {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 140px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 14px;
+  font-size: 13px;
+}
+.op-rule small,
+.op-option small {
+  display: block;
+  margin-top: 4px;
+}
+.op-text {
+  white-space: pre-wrap;
+}
+.op-evidence {
+  max-height: 260px;
+  overflow: auto;
+}
+.op-effect {
+  padding: 12px;
+  background: white;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.op-effect small {
+  display: block;
+}
+.op-effect dl > div {
+  display: grid;
+  grid-template-columns: minmax(85px, 28%) minmax(0, 1fr);
+  gap: 10px;
+  margin-block: 5px;
+}
+.op-effect dt {
+  color: var(--muted);
+}
+.op-effect dd {
+  margin: 0;
+  white-space: pre-line;
+}
+@media (max-width: 760px) {
+  .op-rule {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    justify-items: start;
+  }
+  .op-inset {
+    padding: 10px;
+  }
+  .op .btn {
+    max-width: 100%;
+  }
+}

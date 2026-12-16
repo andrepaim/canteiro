@@ -1,0 +1,127 @@
+.contract-entry {
+  margin-top: 18px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.contract-entry > div {
+  min-width: 0;
+}
+.contract-entry h3 {
+  margin-bottom: 3px;
+}
+dialog:has(.ct-panel) {
+  width: min(950px, 94vw);
+  scroll-padding-top: 85px;
+}
+.ct-panel {
+  overflow-wrap: anywhere;
+}
+.ct-panel > *,
+.ct-panel input[type="file"],
+.ct-panel .actions > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.ct-panel .stack,
+.ct-panel .grid2,
+.ct-panel .form-grid {
+  gap: 12px;
+}
+.ct-box {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 0;
+}
+.ct-panel fieldset {
+  margin: 0;
+}
+.ct-panel summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--navy);
+}
+.ct-panel details[open] > summary {
+  margin-bottom: 12px;
+}
+.ct-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--navy);
+  color: white;
+  font-size: 12px;
+  min-width: 25px;
+  height: 25px;
+}
+.ct-source {
+  background: var(--bg);
+  border-left: 3px solid var(--blue);
+  border-radius: 4px;
+  padding: 12px;
+}
+.ct-panel .ct-source pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  max-height: 26vh;
+  overflow: auto;
+}
+.ct-source mark {
+  background: #fff0bd;
+}
+.ct-notice {
+  padding: 11px 14px;
+  background: #fff4e4;
+  color: #804218;
+  border-radius: 8px;
+}
+.ct-summary {
+  background: #edf7f2;
+  color: #135c4b;
+  border-radius: 10px;
+  padding: 14px;
+}
+.ct-amounts {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+}
+.ct-amounts strong {
+  display: block;
+  font-family: var(--title);
+  font-size: 18px;
+}
+.ct-panel .ct-amounts .field span {
+  font-size: 12px;
+}
+.ct-panel .ct-entry {
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.ct-panel .ct-entry:hover {
+  background: var(--bg);
+}
+.ct-panel .ct-entry .badge {
+  flex-shrink: 0;
+}
+.ct-panel .ct-terms {
+  white-space: pre-wrap;
+}
+@media (max-width: 600px) {
+  .ct-panel .ct-box {
+    padding: 12px;
+  }
+  .ct-panel .actions {
+    gap: 6px;
+  }
+  .ct-panel .ct-footer .btn {
+    width: 100%;
+  }
+}

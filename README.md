@@ -55,11 +55,13 @@ When a client writes “Paguei o sinal”, open **Caixa de entrada → Conferir 
 
 ### Investigate an ambiguous payment with Pi
 
-The optional **Agente da obra** can investigate a settled transaction against open bills and selected WhatsApp messages. It can also check partial deliveries, reported progress and open requests. Canteiro validates the evidence before offering an inbox draft. Importing and confirming are separate owner actions. No agent tool can post money, change stock, send a message or publish to the client.
+The optional **Agente da obra** can investigate a settled transaction against open bills and selected WhatsApp messages. It can also check partial deliveries, reported progress and open requests. Canteiro validates the evidence before offering an inbox draft. Importing and confirming are separate owner actions. These four investigative workflows only prepare suggestions.
 
 The server embeds Pi. No separate CLI installation is needed. Manual and scheduled investigations are disabled by default. See the [private server setup](docs/deployment.md#agente-opcional), [contractor walkthrough](docs/automation.md#agente-da-obra) and [implementation and release gates](docs/development.md#pi-agent).
 
-**Proposed next steps** include importing a signed PDF into the schedule and budget, then extending the agent across the application. See the [operator implementation plan](docs/operator-agent.md), [capability inventory](docs/operator-capabilities.md) and [per-action permission settings](docs/operator-permissions.md).
+**Import a contract** in **Arquivos → Importar contrato** or create a job with **Nova obra por contrato**. Review the cited dates, parallel phases, line prices and client visibility before applying. The [local PDF and OCR readers](docs/extraction.md) work independently of Pi. Registration of a signed agreement and installment scheduling are separate owner actions.
+
+**Operador da obra** uses Pi to answer questions and prepare changes. Choose the project, then configure individual grants in **Integrações → Permissões por ação**. All grants start off. Test mode requires review even for actions eligible for automatic execution. With explicit authorization and verified evidence, the application can record deliveries, expenses and exact Saldo reconciliations. See the [Portuguese walkthrough](docs/operador.md), [generated registry](docs/operator-registry.md), [conditions](docs/operator-permissions.md) and [plan and pilot gates](docs/operator-agent.md).
 
 ### Take the diary to the site and share the result
 

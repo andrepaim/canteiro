@@ -1,0 +1,38 @@
+import type { Operation, Rules } from "./registry.ts";
+export type Decision = { decision: "deny" | "review" | "auto"; reason: string; amount: number };
+export type Draft = {
+  id: string;
+  projectId: string;
+  created: string;
+  updated: string;
+  goal: string;
+  answer: string;
+  refs: string[];
+  operations: Operation[];
+  status: "running" | "review" | "answered" | "applied" | "discarded" | "failed" | "stale" | "cancelled";
+  digest: string;
+  revision: number;
+  version: number;
+  scheduled: boolean;
+  automatic: boolean;
+  decisions: Decision[];
+  visible: boolean;
+  changes: string[];
+  error: string;
+  results: string[];
+  contractIds?: string[];
+};
+export type OperatorView = {
+  available: boolean;
+  configured: boolean;
+  scheduledAvailable: boolean;
+  provider: string;
+  version: number;
+  rules: Rules;
+  paused: boolean;
+  shadow: boolean;
+  dailyLimit: number;
+  used: number;
+  drafts: Draft[];
+  activity: { created: string; key: string; reason: string }[];
+};

@@ -1,14 +1,36 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
-  "testFiles": ["tests/agent-policy.test.ts"],
+  "testFiles": [
+    "tests/agent-policy.test.ts",
+    "tests/operator-authorization.test.ts"
+  ],
   "coverageAnalysis": "perTest",
   "concurrency": 2,
-  "thresholds": { "high": 100, "low": 100, "break": 100 },
-  "mutate": ["src/agent/schedule.ts"],
-  "reporters": ["clear-text", "json"],
-  "jsonReporter": {"fileName":"reports/mutation/agent.json"},
+  "thresholds": {
+    "high": 100,
+    "low": 100,
+    "break": 100
+  },
+  "mutate": [
+    "src/agent/schedule.ts",
+    "src/operator/authorization.ts"
+  ],
+  "reporters": [
+    "clear-text",
+    "json"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/agent.json"
+  },
   "tempDirName": ".stryker-tmp/agent",
-  "ignorePatterns": ["dist", "test-results", "playwright-report", "docs", "reports", ".stryker-tmp"],
+  "ignorePatterns": [
+    "dist",
+    "test-results",
+    "playwright-report",
+    "docs",
+    "reports",
+    ".stryker-tmp"
+  ],
   "cleanTempDir": "always"
 }

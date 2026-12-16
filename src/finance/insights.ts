@@ -43,7 +43,7 @@ export function cashflow(ws: Workspace, today: string, days = 30) {
 export function alerts(p: Project, _workspace: Workspace, today: string) {
   const list: Alert[] = [];
   const s = summary(p);
-  if (baseline(p) && s.forecastCost > s.estimated)
+  if (baseline(p) && !s.costUnknown && s.forecastCost > s.estimated)
     list.push({
       title: "Custo acima do orçamento",
       detail: `${brl(s.forecastCost - s.estimated)} além do previsto.`,

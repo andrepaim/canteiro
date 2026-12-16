@@ -18,7 +18,7 @@ const messages = {
   suspend: "Paguei o frete da cozinha.",
 };
 // Fixed sync timestamp across all connector calls, even across midnight.
-function connectors(mode: Scenario) {
+export function connectors(mode: Scenario) {
   const syncedAt = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const payment = mode === "payment" || mode === "suspend";

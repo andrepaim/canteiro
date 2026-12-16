@@ -25,6 +25,7 @@ export const lineSchema = z.object({
   quantity: amountInUnits,
   unit: label,
   unitCost: cents,
+  costUnknown: z.literal(true).optional(),
   unitPrice: cents,
   rate: z.number().int().min(0).max(50000).default(0),
   phaseId: id,
@@ -73,7 +74,11 @@ export function quoteHeader(p: Project, business: string) {
   return { name, address, client, start, end, business };
 }
 export type Proposal = Decision &
-  z.output<typeof proposalSchema> & { lines: Line[]; header: ReturnType<typeof quoteHeader> };
+  z.output<typeof proposalSchema> & {
+    lines: Line[];
+    header: ReturnType<typeof quoteHeader>;
+    external?: { signed: string; fileId: string; hash: string };
+  };
 export type Change = Decision & z.output<typeof changeSchema> & { id: string };
 export type Bill = z.output<typeof billSchema> & { id: string; cancelled?: string; automatic?: boolean };
 export type Payment = z.output<typeof paymentSchema> & {
@@ -84,6 +89,9 @@ export type Payment = z.output<typeof paymentSchema> & {
 };
 export type Milestone = z.output<typeof milestoneSchema> & { id: string };
 export interface Finance {
+  // Private contractual constraints. Neither a cost estimate nor a client price.
+  costCeilings?: { phaseId: string; limit: number; source: string }[];
+
   reviews?: {
     sourceId: string;
     entryId: string;
@@ -141,7 +149,8 @@ export function quoteTotals(lines: Line[]) {
     price,
     cost,
     pass: total(lines.filter((l) => l.mode === "pass").map((l) => extension(l).cost)),
-    margin: margin(price, cost),
+    ...(lines.some((l) => l.costUnknown) ? { costUnknown: true } : {}),
+    margin: lines.some((l) => l.costUnknown) ? 0 : margin(price, cost),
   };
 }
 export function margin(price: number, cost: number) {

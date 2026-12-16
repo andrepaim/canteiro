@@ -1,12 +1,14 @@
 # Individual agent permissions and conditional autonomy
 
-**Proposed UI and server behavior** · [Operator plan](operator-agent.md) · [Full screen and command inventory](operator-capabilities.md)
+**Permission design** · [Current keys and available fields](operator-registry.md) · [Owner instructions](operador.md) · [Operator plan](operator-agent.md) · [Full screen and command inventory](operator-capabilities.md)
 
 An owner can let Canteiro record a delivery, require approval for linking that supplier's invoices and disable outgoing reconciliation independently. A grant belongs to one capability on one project. The same model, source, screen or underlying command may serve several capabilities.
 
+The matrix specifies the policy targets. The [generated registry](operator-registry.md) lists the controls exposed for each action. Some checks, including evidence uniqueness, supported file types and the requirement to review changes visible on a live client link, are enforced by the application. Select pages and extraction method in the contract wizard. The operator prepares private drafts from the selected PDF and can direct the owner to review a pending import.
+
 ## What the owner sees
 
-Open **Integrações → Agente da obra → Permissões**. Keep the project name visible. Group rows by the 18 owner screens, support search and filters for effective mode, pending reviews and recently used permissions. Show the same operation once even when several screens use it. Link contextual shortcuts back to that row.
+Open **Integrações → Permissões por ação**. Keep the project name visible. Group rows by the 18 owner screens, support search and filters for effective mode, pending reviews and recently used permissions. Show the same operation once even when several screens use it. Link contextual shortcuts back to that row.
 
 An example configuration for one project follows. These are choices a user could save after opt-in.
 
@@ -39,7 +41,7 @@ An example configuration for one project follows. These are choices a user could
 
 ## Conditional autonomy matrix
 
-Each row below is separately configurable. These proposed permission keys are independent of command names. **All rows default to approval once enabled.** The server enforces the evidence and effect requirements below. Owners can narrow scopes and choose limits. The suggested expense threshold is an editable starting value. A missing required limit never means unlimited.
+Each row below is separately configurable. These permission keys are independent of command names. **All rows default to approval once enabled.** The server enforces the evidence and effect requirements below. Owners can narrow scopes and choose limits. The suggested expense threshold is an editable starting value. A missing required limit never means unlimited.
 
 | Proposed key | Automatic action | Required evidence and boundary | Owner can configure |
 | --- | --- | --- | --- |

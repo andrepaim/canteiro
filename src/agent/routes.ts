@@ -3,6 +3,9 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { importFinding } from "../application/review.ts";
 import { label } from "../domain/common.ts";
+import type { Project, Workspace } from "../domain/types.ts";
+import { registerContracts } from "../operator/contractRoutes.ts";
+import { registerOperator } from "../operator/routes.ts";
 import { Refusal } from "../server/storage.ts";
 import { type AgentView, type Run, tasks } from "./contracts.ts";
 import { type Dependencies, harness, stale } from "./harness.ts";
@@ -41,6 +44,8 @@ const present = (r: Run, revision = r.revision): Run => ({
 const off = () => new Refusal("Agente indisponível. Confira as permissões e a conta da obra.", 403);
 type Deps = Dependencies & { owner: (req: FastifyRequest) => string };
 export function registerAgent(app: FastifyInstance, d: Deps) {
+  registerContracts(app, d);
+  const operator = registerOperator(app, d);
   const h = harness(d);
   const queue = jobs(d, h);
   const repo = d.db.agent;
@@ -204,8 +209,18 @@ export function registerAgent(app: FastifyInstance, d: Deps) {
     await queue.close();
   });
   return {
-    agentExclusions: queue.agentExclusions,
-    afterCollect: (id: string) => queue.tick(id),
-    afterTick: () => queue.tick(),
+    agentExclusions(w: Workspace, p: Project) {
+      const refs = queue.agentExclusions(w, p);
+      for (const entry of operator.selections(w, p, refs)) refs.add(entry.ref);
+      return refs;
+    },
+    afterCollect: (id: string) => {
+      queue.tick(id);
+      operator.tick(id, queue.agentExclusions);
+    },
+    afterTick: () => {
+      queue.tick();
+      operator.tick(undefined, queue.agentExclusions);
+    },
   };
 }

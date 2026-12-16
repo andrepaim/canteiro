@@ -16,7 +16,7 @@ export const requestSchema = z.strictObject({
 type FileData = { mime: string; bytes: Buffer };
 export type Options = { model: string } & (
   | { key: string; fetcher: typeof fetch }
-  | { plan: (body: string) => Promise<unknown> }
+  | { plan: (body: string, signal?: AbortSignal) => Promise<unknown> }
 );
 const responseSchema = z.object({
   status: z.literal("completed"),
@@ -40,17 +40,22 @@ const prompts = {
   transcribe: "Transcreva literalmente em português brasileiro. Não interprete o pedido.",
 };
 
-export async function send(options: Options, endpoint: string, body: FormData | string): Promise<unknown> {
+export async function send(
+  options: Options,
+  endpoint: string,
+  body: FormData | string,
+  signal?: AbortSignal,
+): Promise<unknown> {
   if ("plan" in options) {
     if (endpoint !== "responses" || typeof body !== "string")
       throw Error("O plano ChatGPT não inclui transcrição de áudio. Use o ditado local ou informe o texto.");
-    return options.plan(body);
+    return options.plan(body, signal);
   }
   try {
     const response = await options.fetcher(`https://api.openai.com/v1/${endpoint}`, {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(60000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60000)]) : AbortSignal.timeout(60000),
       body,
       headers: {
         Authorization: `Bearer ${options.key}`,

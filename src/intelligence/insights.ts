@@ -20,7 +20,9 @@ export function records(p: Project, today: string): RecordSource[] {
     {
       title: "Orçamento",
       page: "budget",
-      text: `Custo previsto ${brl(s.estimated)} · realizado ${brl(s.actual)} · previsão final ${brl(s.forecastCost)}.`,
+      text: s.costUnknown
+        ? `Custos incompletos · realizado ${brl(s.actual)}.`
+        : `Custo previsto ${brl(s.estimated)} · realizado ${brl(s.actual)} · previsão final ${brl(s.forecastCost)}.`,
     },
   ];
   function add(page: Page, title: string, text: string, file?: string) {

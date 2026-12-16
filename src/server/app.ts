@@ -5,10 +5,11 @@ import serveStatic from "@fastify/static";
 import Fastify, { type FastifyRequest } from "fastify";
 import { z } from "zod";
 import { dayIn, jobTimeZone } from "../../vendor/work-ledger/src/core/days.ts";
+import { executeOwner } from "../application/execute.ts";
 import { settings } from "../connections/private.ts";
 import { label } from "../domain/common.ts";
 import { portal } from "../domain/portal.ts";
-import { applyOwner, createWorkspace, getProject } from "../domain/workspace.ts";
+import { createWorkspace, getProject } from "../domain/workspace.ts";
 import { clientDecision, clientQuote } from "../finance/model.ts";
 import { register } from "../intelligence/routes.ts";
 import { shareable } from "../site/model.ts";
@@ -25,12 +26,24 @@ const command = z.object({
 });
 const digest = (s: string | Buffer) => createHash("sha256").update(s).digest();
 const cookie = (req: FastifyRequest) => req.headers.cookie?.match(/(?:^|;\s*)canteiro=([a-zA-Z0-9_-]+)/)?.[1] ?? "";
-type Options = { file: string; demo: boolean; password: string; origin?: string; dist?: string; clock?: () => number };
+type Options = {
+  file: string;
+  demo: boolean;
+  password: string;
+  origin?: string;
+  dist?: string;
+  clock?: () => number;
+  onRoute?: (method: string, path: string) => void;
+};
 export async function buildApp(options: Options) {
   const { demo, password, origin } = options;
   if (!demo && (password.trim().length < 12 || password.length > 1024))
     throw Error("Defina uma senha com pelo menos 12 caracteres.");
   const app = Fastify({ logger: false, bodyLimit: 3 * 1024 * 1024, requestTimeout: 90000 });
+  if (options.onRoute)
+    app.addHook("onRoute", (route) => {
+      for (const method of [route.method].flat()) if (method !== "HEAD") options.onRoute?.(method, route.url);
+    });
   const time = options.clock ?? Date.now;
   const today = () => dayIn(new Date(time()).toISOString(), jobTimeZone);
   const clock = () => ({ id: randomUUID, today: today(), now: new Date(time()).toISOString() });
@@ -111,10 +124,7 @@ export async function buildApp(options: Options) {
     const stamp = clock();
     return run(() =>
       db.change({ revision, key, type, id: projectId, actor: "owner", now: stamp.now }, (w) => {
-        const previous = type === "project.edit" ? getProject(w, projectId).client : undefined;
-        const result = applyOwner(w, projectId, type, data, stamp);
-        if (previous !== undefined && previous !== getProject(w, projectId).client) db.revoke(projectId);
-        return result;
+        return executeOwner(w, projectId, type, data, stamp, db.revoke);
       }),
     );
   }

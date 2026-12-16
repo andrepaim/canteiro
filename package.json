@@ -15,9 +15,10 @@
   "test": "vitest run",
   "test:e2e": "playwright test",
   "format": "biome format --write src tests e2e",
-  "lint": "biome check src tests e2e && npm run typecheck",
+  "lint": "biome check src tests e2e scripts/operator-inventory.ts && npm run typecheck",
   "check": "npm run lint && npm test && npm run build && npm run test:e2e",
   "mutate": "stryker run",
+  "inventory": "node scripts/operator-inventory.ts",
   "setup:voice": "sh scripts/setup-voice.sh",
   "backup": "node src/server/backup.ts",
   "mutate:agent": "stryker run stryker.agent.json"

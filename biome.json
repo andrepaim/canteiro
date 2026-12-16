@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files":{"includes":["src/**","tests/**","e2e/**","*.config.ts"]},
+  "files":{"includes":["src/**","tests/**","e2e/**","scripts/operator-inventory.ts","*.config.ts"]},
   "formatter":{"enabled":true,"lineWidth":120,"indentStyle":"space"},
   "linter":{"enabled":true,"rules":{"preset":"recommended","a11y":{"useButtonType":"off"},"suspicious":{"noArrayIndexKey":"warn"}}}
 }

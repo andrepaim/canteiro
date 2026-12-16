@@ -174,16 +174,30 @@ export function registerChatGPT(app: FastifyInstance, { config, owner, enabled, 
           verify();
           return result;
         }),
-      plan: (body: string) =>
+      plan: (body: string, signal?: AbortSignal) =>
         safe(async () => {
-          ensure(account);
-          const { model, instructions, input, text } = JSON.parse(body);
+          const verify = () => {
+            signal?.throwIfAborted();
+            ensure(account);
+            if (signal && (!canUse() || account.model !== selected)) throw new Refusal(changed);
+          };
+          verify();
+          const { model, instructions, input, text, max_output_tokens } = JSON.parse(body);
           const response = await authorized(
             account,
-            JSON.stringify({ model, instructions, input, text, store: false, stream: true }),
+            JSON.stringify({
+              model,
+              instructions,
+              input,
+              text,
+              max_output_tokens: signal ? max_output_tokens : undefined,
+              store: false,
+              stream: true,
+            }),
+            signal ? { signal, check: verify } : undefined,
           );
-          const result = await completed(response);
-          ensure(account);
+          const result = await completed(response, signal);
+          verify();
           return result;
         }),
     };

@@ -32,6 +32,8 @@ Para [entrar com o ChatGPT](intelligence.md#entrar-com-o-chatgpt), use um navega
 
 ## Agente opcional
 
+Para importar contratos sem o agente, instale os [leitores de PDF](extraction.md). Para fazer pedidos pelo Pi, consulte [Operador da obra e contratos](operador.md). As permissões por ação são independentes das quatro investigações. O modo de teste vem ligado em cada obra. Ao parar o uso do agente em uma obra, pause também o operador em **Integrações → Permissões por ação**.
+
 O aplicativo continua funcionando sem configurar o agente. O Node mínimo passa a ser 22.19.0. Use a versão de referência acima. O servidor carrega o Pi durante a investigação. O navegador não recebe o SDK nem as credenciais do provedor.
 
 Antes de atualizar uma instalação existente, rode `npm run backup` com a versão anterior e confira a restauração em outro diretório. O primeiro acesso ao banco cria tabelas privadas do agente em uma transação e registra a versão 1 do esquema. A atualização preserva o espaço de trabalho, os comandos e o histórico. Mantenha um único servidor por arquivo.

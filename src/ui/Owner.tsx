@@ -34,6 +34,8 @@ import { HttpError, message, request, type State } from "./api.ts";
 import { Field, Modal } from "./common.tsx";
 import { Dashboard, Portfolio, Settings } from "./Overview.tsx";
 
+const Operator = lazy(() => import("../operator/Operator.tsx").then((m) => ({ default: m.Operator })));
+const Contracts = lazy(() => import("../operator/Contracts.tsx").then((m) => ({ default: m.Contracts })));
 const Connections = lazy(() => import("../connections/Connections.tsx").then((m) => ({ default: m.Connections })));
 const Plan = lazy(() => import("../planning/View.tsx").then((m) => ({ default: m.View })));
 const Finance = lazy(() => import("../finance/View.tsx").then((m) => ({ default: m.View })));
@@ -387,6 +389,20 @@ export function Owner({
           <Suspense fallback={<p>Abrindo…</p>}>
             {p && <Related {...props} />}
             {content()}
+            {p && !demo && ["connections", "assistant", "inbox", "history"].includes(page) && (
+              <Operator {...props} refresh={refresh} />
+            )}
+            {[
+              "portfolio",
+              "documents",
+              "assistant",
+              "inbox",
+              "history",
+              "changes",
+              "plan",
+              "schedule",
+              "budget",
+            ].includes(page) && <Contracts {...props} refresh={refresh} upload={upload} demo={demo} />}
             {p && (page === "inbox" || page === "summary") && <Queue {...props} demo={demo} refresh={refresh} />}
           </Suspense>
         </main>

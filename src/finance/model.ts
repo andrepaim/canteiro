@@ -92,6 +92,8 @@ function saveLine(ctx: Context, type: string, data: unknown) {
   else {
     const line = parse(lineSchema, data);
     checkPhase(p, line.phaseId);
+    if (line.costUnknown && (line.mode !== "fixed" || line.unitCost || line.costId))
+      throw Error("Informe o custo da linha de orçamento.");
     if (line.costId) {
       const origin = costs(p).find((c) => c.id === line.costId);
       if (!origin || lines.some((l) => l.id !== id && l.costId === line.costId))

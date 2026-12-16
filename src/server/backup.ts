@@ -4,6 +4,8 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { clearAgentBackup } from "../agent/repository.ts";
+import { clearContractBackup } from "../operator/contractStorage.ts";
+import { clearOperatorBackup } from "../operator/store.ts";
 
 process.umask(0o077);
 const data = resolve(process.env.CANTEIRO_DATA ?? join(homedir(), ".canteiro"));
@@ -21,6 +23,8 @@ try {
     copy.pragma("secure_delete=ON");
     copy.exec("DELETE FROM sessions; DELETE FROM links;");
     clearAgentBackup(copy);
+    clearOperatorBackup(copy);
+    clearContractBackup(copy);
     if (
       copy.pragma("integrity_check", { simple: true }) !== "ok" ||
       !copy.prepare("SELECT id FROM workspace WHERE id=1").get()

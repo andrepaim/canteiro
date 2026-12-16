@@ -1,6 +1,22 @@
 # From investigations to a Canteiro operator
 
-**Proposed implementation plan** · Based on `b83fb7d` · [Capability inventory](operator-capabilities.md) · [Permission UI and automatic actions](operator-permissions.md) · [Existing Pi design](pi-agent-refactor.md) · [Current checks](development.md)
+**Implementation plan and release criteria** · Based on `b83fb7d` · [Capability inventory](operator-capabilities.md) · [Permission UI and automatic actions](operator-permissions.md) · [Existing Pi design](pi-agent-refactor.md) · [Current checks](development.md)
+
+## Implementation on this branch
+
+The sections below preserve the design and acceptance targets. For currently exposed actions, see the [generated inventory](operator-registry.md). For setup, supported formats and recovery, see [Operador da obra](operador.md).
+
+| Phases | Implementation | Validation |
+| --- | --- | --- |
+| 0–2 | [Registry](../src/operator/registry.ts), [shared owner operations](../src/application/execute.ts), [preview and commit](../src/operator/execute.ts), [grants and history](../src/operator/routes.ts) | Generated HTTP inventory, command and page coverage, permission rules, atomicity, replay and failure injection |
+| 3–5 | [Isolated readers](../src/operator/pdfReader.ts), [extraction](../src/operator/extract.ts), [mapping](../src/operator/contractModel.ts), [review](../src/operator/Contracts.tsx) | Synthetic digital and scanned documents, totals, citations, unknown costs, mobile layout and guest visibility |
+| 6 | [Contract lifecycle](../src/operator/contractRoutes.ts) and [receipts](../src/operator/ContractHistory.tsx) | New and existing jobs, annexes, external acceptance, amendments, installment suggestions and restoration |
+| 7–8 | [Pi tools](../src/operator/model.ts), [scoped lookups](../src/operator/lookups.ts), [proposals](../src/operator/proposals.ts) and [owner requests](../src/operator/Operator.tsx) | Scripted provider turns, forged handles, private projections, receipt comparisons and owner review |
+| 9 | [Policy](../src/operator/policy.ts), [authorization](../src/operator/authorization.ts) and [per-action controls](../src/operator/OperatorPermissions.tsx) | Conditional decisions for 24 actions, shadow runs, scheduling, duplicate detection, revocation and mutation checks |
+
+**Release boundaries.** The four original investigations retain their existing review adapters and settings. The operator uses separate opt-in grants and shares the Pi runtime and collection scheduler. Contract application is a handoff to the owner's wizard. The model sees selected file metadata and authorized comparisons. Local extraction and optional consented text analysis run separately. Correct a proposed operation in place or start a fresh request when the workspace changes. Independent proposals can be reviewed together. Create a required parent record first if another proposal needs its identifier. The contract importer handles new linked phases, tasks and prices in one transaction.
+
+The automated suite uses synthetic sources. Live model quality, customer documents, production connector behavior and unattended rollout require the consented pilot in section 7. The automated checks cover the registry and selected end-to-end workflows. They do not establish full behavioral equivalence for every combination of operations.
 
 ## 1. What the owner should be able to do
 

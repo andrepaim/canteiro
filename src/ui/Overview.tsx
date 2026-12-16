@@ -155,8 +155,10 @@ export function Dashboard(props: ModuleProps & { edit: () => void }) {
             Custo realizado
           </span>
           <strong>{brl(value.actual)}</strong>
-          <small>de {brl(value.estimated)} previstos</small>
-          <progress max={Math.max(1, value.estimated)} value={value.actual} aria-label="Custo realizado" />
+          <small>{value.costUnknown ? "Custos incompletos" : "de " + brl(value.estimated) + " previstos"}</small>
+          {!value.costUnknown && (
+            <progress max={Math.max(1, value.estimated)} value={value.actual} aria-label="Custo realizado" />
+          )}
         </button>
         <button className="card stat" onClick={() => go("finance")}>
           <span>
@@ -173,10 +175,18 @@ export function Dashboard(props: ModuleProps & { edit: () => void }) {
             Margem prevista
           </span>
           <strong className={value.margin < 0 ? "negative" : "positive"}>
-            {value.price ? value.margin.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "—"}
+            {value.price && !value.costUnknown
+              ? value.margin.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%"
+              : "—"}
           </strong>
-          <small>{value.price ? brl(value.price - value.forecastCost) + " de resultado" : "Sem preço definido"}</small>
-          <progress max={100} value={Math.max(0, value.margin)} aria-label="Margem prevista" />
+          <small>
+            {value.costUnknown
+              ? "Custos incompletos"
+              : value.price
+                ? brl(value.price - value.forecastCost) + " de resultado"
+                : "Sem preço definido"}
+          </small>
+          {!value.costUnknown && <progress max={100} value={Math.max(0, value.margin)} aria-label="Margem prevista" />}
         </button>
       </div>
       <Briefing key={p.id} {...props} />
