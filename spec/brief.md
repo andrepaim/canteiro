@@ -23,6 +23,12 @@ An **actor** initiates an event. An **authorizer** supplies the decision or curr
 
 The [effects and entity catalog](../docs/specs/index.md#entities) distinguishes reads, temporary work, private records, workspace changes, client exposure and external requests. List all that apply. For example, a private extraction can also send text to a model. Describe consent, destination, data sent and retry behavior. Local rollback cannot recall a request already sent.
 
+## Add an assistant calculation
+
+Follow the [unified assistant workflow](../docs/specs/unified-assistant.md). Direct owner calculations and Pi calls may share selectors, but each Pi operation has a separate [registry entry](../src/operator/calculationGrants.ts). Declare every unconditional prerequisite and each section’s reads. Check the source and project scope before computing a total or ranking a search. A projected result is never authority to write.
+
+Map the new key to a transition in [the assistant declaration](workflows/assistant.ts). Include an example with full permissions and a refusal or partial view. Change a hidden record and compare both the visible result and the provider request. Test that an owner can still run the direct calculation without sending anything to Pi. Verify the request purpose, scheduling eligibility and recovery on grant loss.
+
 ## Verify the change
 
 Use [the development setup](../docs/development.md#reproduce-the-checks) and run `npm run check`. To diagnose the evidence stage, run the same steps in order from the repository root after the structural checks.

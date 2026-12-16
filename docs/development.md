@@ -17,7 +17,7 @@ npm audit --omit=dev
 
 Use `npx playwright install --only-shell chromium` if browser system dependencies are already installed. `npm run check` runs Biome, strict TypeScript, inventory and behavior checks, Vitest, Vite, both Chromium projects and evidence verification. `npm run format` formats source and tests. Run `npm run build` before testing UI changes or starting the server. Restart the process after server changes.
 
-[GitHub Actions](../.github/workflows/ci.yml) runs on every pull request, pushes to main and manual dispatch. New commits cancel the previous run for the same ref. The `check` job installs the locked dependencies, repeats those checks and audits production dependencies. Two parallel Stryker jobs enforce a 100% score for the targeted modules. One checks [currency and dates](../src/domain/common.ts) and [client visibility](../src/domain/portal.ts). The other checks the [agent scheduling policy](../src/agent/schedule.ts) and [operator authorization](../src/operator/authorization.ts).
+[GitHub Actions](../.github/workflows/ci.yml) runs on every pull request, pushes to main and manual dispatch. New commits cancel the previous run for the same ref. The `check` job installs the locked dependencies, repeats those checks and audits production dependencies. Two parallel Stryker jobs enforce a 100% score for the targeted modules. One checks [currency and dates](../src/domain/common.ts) and [client visibility](../src/domain/portal.ts). The other checks the [agent scheduling policy](../src/agent/schedule.ts), [operator authorization](../src/operator/authorization.ts) and [calculation permissions](../src/operator/computationAccess.ts).
 
 ### Behavior specifications
 
@@ -27,12 +27,12 @@ Use `npm run check` for the full evidence run. It collects results during the us
 
 ### Browser scenarios
 
-Run `npm run build` first. Use `npm run test:e2e` to run all 66 scenarios, or select a Playwright project.
+Run `npm run build` first. Use `npm run test:e2e` to run all 76 scenarios, or select a Playwright project.
 
 | Command | Coverage |
 | --- | --- |
 | `npm run test:e2e -- --project=app` | 20 existing scenarios, including [five viewport widths](../e2e/layout.spec.ts), [restart and concurrent edits](../e2e/restart.spec.ts) and [PIX investigations](../e2e/agent.spec.ts) |
-| `npm run test:e2e -- --project=audit` | 46 isolated scenarios in [e2e/audit](../e2e/audit) |
+| `npm run test:e2e -- --project=audit` | 56 isolated scenarios in [e2e/audit](../e2e/audit) |
 | `npm run test:e2e -- --list` | List every case without opening a browser |
 
 The app project uses one worker to serialize tests that share the demo on port 4367. Override the port with `CANTEIRO_TEST_PORT`. Each audit test starts a separate loopback server on a system-assigned port. This lets Playwright run independent cases concurrently without sharing project records. The private servers use temporary data directories and synthetic credentials. No live WhatsApp, Saldo or OpenAI account is required.
@@ -43,6 +43,7 @@ The app project uses one worker to serialize tests that share the demo on port 4
 | [History, materials, handover, attachments, client access, mobile navigation, calendar and portfolio](../e2e/audit/operations.spec.ts) | 9 |
 | [Expenses, change orders and proposal pricing](../e2e/audit/commercial.spec.ts) | 4 |
 | [Assistant shortcuts, Saldo imports and field reports](../e2e/audit/inbox.spec.ts) | 3 |
+| [Unified assistant, verified results, recovery, scheduled reads and mobile editors](../e2e/audit/assistant.spec.ts) | 10 |
 | [Independent authenticated sessions](../e2e/audit/sessions.spec.ts) | 3 |
 | [Agent investigations, permissions, duplicate requests and scheduling](../e2e/audit/agent-fields.spec.ts) | 7 |
 | [Contract import, client visibility, installment review and private costs](../e2e/audit/contracts.spec.ts) | 3 |
@@ -52,7 +53,7 @@ The app project uses one worker to serialize tests that share the demo on port 4
 | [Invoice matching and bank evidence permissions](../e2e/audit/invoices.spec.ts) | 2 |
 | [Saldo transfer and incoming payment review with a public link](../e2e/audit/settlements.spec.ts) | 2 |
 
-The two scheduler scenarios run across the server's real one-minute interval. They check that a paused workspace stays idle and an enabled one prepares a suggestion without importing or paying anything. To debug a failed local run, open its trace with `npx playwright show-trace <path-to-trace.zip>`. Browser emulation cannot verify phone camera hardware or microphone permissions.
+Two scheduler scenarios run across the server's real one-minute interval. They check that a paused workspace stays idle and an enabled one prepares a suggestion without importing or paying anything. To debug a failed local run, open its trace with `npx playwright show-trace <path-to-trace.zip>`. Browser emulation cannot verify phone camera hardware or microphone permissions.
 
 ## Runtime
 
@@ -97,9 +98,17 @@ flowchart LR
 
 For a first trial, follow the [pilot checklist](usage.md#piloto). Only use invented examples in public issues, screenshots and CI logs.
 
+## Unified assistant
+
+Set `CANTEIRO_UNIFIED_ASSISTANT=1` before starting the server. Follow the [deployment and rollback guide](deployment.md#assistente-unificado). A local question needs no provider. For a manual Pi turn, also enable the agent, configure a provider and grant only the required reads on the selected project.
+
+The [browser adapter](../src/application/assistant/owner.ts) and [Pi computations](../src/operator/computations.ts) use shared calculation functions. To add a computation, declare its sections and prerequisites in [calculationGrants](../src/operator/calculationGrants.ts), implement a strict input schema and an authorized projection, and register the handler. Keep numerical output in the trusted result card. The server reconstructs cards from validated calls when the business day, revision and permissions still match. Never treat a result ID as evidence of a payment or as authority for a write.
+
+Extend [AST-001 through AST-009](specs/unified-assistant.md), verify the full provider input budget, and test what the provider actually receives with a hidden-record fixture. Run `npx playwright test e2e/audit/assistant.spec.ts` after building to check the unified UI against an isolated server. These tests cover scripted model behavior. A paid provider pilot requires separate consent.
+
 ## Pi agent
 
-Read the [refactor plan](pi-agent-refactor.md), [operator settings](deployment.md#agente-opcional) and [contractor instructions](automation.md#agente-da-obra). The two server switches default off. Pi is a server dependency. Run commands with the project's pinned Node version.
+Read the [refactor plan](pi-agent-refactor.md), [operator settings](deployment.md#agente-opcional) and [contractor instructions](automation.md#agente-da-obra). The agent and its scheduler default off. Pi is a server dependency. Run commands with the project's pinned Node version.
 
 ### Application boundary
 

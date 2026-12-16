@@ -8,12 +8,13 @@ import { startServer } from "../server.ts";
 
 async function install(
   page: Page,
-  run: (host: string, restart: () => Promise<string>) => Promise<void>,
+  run: (host: string, restart: () => Promise<{ host: string; page: Page }>) => Promise<void>,
   withMessages = false,
 ) {
   const dir = await mkdtemp(join(tmpdir(), "canteiro-operator-"));
   const password = randomUUID();
   if (withMessages) await writeFile(join(dir, "wacli"), connectors("progress"), { mode: 0o700 });
+  let current = page;
   const start = async () => {
     const server = await startServer({
       dir,
@@ -27,18 +28,26 @@ async function install(
       },
     });
     const origin = server.url;
-    await expect(await page.request.post(`${origin}/api/login`, { data: { password }, headers: { origin } })).toBeOK();
+    await expect(
+      await current.request.post(`${origin}/api/login`, { data: { password }, headers: { origin } }),
+    ).toBeOK();
     return server;
   };
   let server = await start();
   try {
     await run(server.url, async () => {
+      // Release Chromium's connections before graceful shutdown. Reopen in
+      // a fresh authenticated context so the check also rules out cached state.
+      const browser = current.context().browser();
+      if (!browser) throw Error("Missing browser for restart");
+      await current.context().close();
       await server.stop();
+      current = await browser.newPage();
       server = await start();
-      return server.url;
+      return { host: server.url, page: current };
     });
   } finally {
-    await page.context().close();
+    await current.context().close();
     await server.stop();
     await rm(dir, { recursive: true, force: true });
   }
@@ -59,8 +68,11 @@ async function save(page: Page) {
   await modal.getByText("Confirmar alteração", { exact: true }).click();
   await expect(modal).toBeHidden();
 }
-test("Operator permissions · independent receipt rules, simulation and project isolation", async ({ page }) => {
-  await install(page, async (host, restart) => {
+test("Operator permissions · independent receipt rules, simulation and project isolation", async ({
+  page: original,
+}) => {
+  await install(original, async (host, restart) => {
+    let page = original;
     const setup = await setupProject(page, host);
     const first = setup.project().id;
     await setup.command("project.new", {
@@ -98,7 +110,11 @@ test("Operator permissions · independent receipt rules, simulation and project 
     await expect(modal.getByRole("status")).not.toContainText("Execução automática");
     await expect.poll(() => modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await save(page);
-    const next = await restart();
+    const restarted = await restart();
+    const next = restarted.host;
+    page = restarted.page;
+    await page.clock.setFixedTime(new Date("2026-04-07T15:00:00Z"));
+    await page.setViewportSize({ width: 360, height: 850 });
     await permissions(page, next, first);
     await page.getByLabel("Buscar ação").fill("entrega");
     const row = (title: string) => page.locator(".op-rule").filter({ hasText: title });

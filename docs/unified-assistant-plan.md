@@ -1,6 +1,29 @@
 # One Assistente for Canteiro
 
-**Proposed implementation plan** · Based on [main at 6d0a7cd](https://github.com/andrepaim/canteiro/tree/6d0a7cd17221bba1b8f4716f79881152690a6b40) · [Current behavior map](specs/index.md) · [Current permissions](operator-registry.md)
+**Implementation and release plan** · Based on [main at 6d0a7cd](https://github.com/andrepaim/canteiro/tree/6d0a7cd17221bba1b8f4716f79881152690a6b40) · [Current behavior map](specs/index.md) · [Current permissions](operator-registry.md)
+
+## Implementation status
+
+The eight changes below are implemented on one branch. The unified screen is opt-in while the live pilot is pending. The rest of this document preserves the original proposal, examples and baseline. For the shipped behavior, see the [owner walkthrough](intelligence.md#assistente-unificado), [deployment and rollback instructions](deployment.md#assistente-unificado), [effective grants](operator-registry.md) and [AST-001 through AST-009](specs/unified-assistant.md).
+
+- **Local use.** After building, run `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo`. No credentials are required. The six shortcuts, source search and plan editor remain available independently of Pi.
+- **Private pilot.** Use `CANTEIRO_UNIFIED_ASSISTANT=1 CANTEIRO_AGENT=1 npm start` with a configured provider. Enable only the required calculation and underlying reads for one project. The [18 calculation permissions](../src/operator/calculationGrants.ts) begin off. Choose **Só consultar** for the first turn. A follow-up reuses the question text and requires fresh consent.
+- **Results.** The actual [tool response](../src/operator/computations.ts) uses a bounded `items` array, per-operation facts, `sections`, `partial`, `total` and an optional `next` offset. The server validates result handles, then rebuilds cards under the same business date, revision and effective grants. Links open the relevant project page. Review drafts in the owner editor before applying them.
+- **Rollback.** Pause the operator and restart with `CANTEIRO_UNIFIED_ASSISTANT=0`. The previous layout returns and new calculation grants are cleared. Re-enabling the unified path requires granting the calculations again. Confirmed business records remain available.
+
+### Rehearsal with fictional records
+
+| Check | Observation |
+| --- | --- |
+| Local Friday question | In Node 22.23.1 on the seeded fixture, median per call across 21 batches of 1,000 calls was 105 µs at the planning baseline and 41 µs on the candidate. This measures the helper, excludes browser rendering and is sensitive to concurrent load. No model requests. |
+| Scripted deadline request | Two provider attempts, with 4,404 and 4,863 UTF-8 request bytes. Reload and repeat retrieval caused no further attempts or workspace revisions. The provider's invented amount was absent from the answer. |
+| Follow-up in Chromium | A local Friday question followed by an authorized comparison produced two cards for deadlines and 30-day cash flow. The fixture showed R$ 1.250,00 outgoing and a negative net of the same amount. Both cards survived reload with no project mutation. |
+| All grants enabled | The first provider request for the full-catalog test fixture used 13,598 of 32,768 bytes. Longer inputs and later calls are still subject to the limit. |
+| Deliberate regressions | In a disposable copy, bypassing section prerequisites, exposing withheld bills and permitting proposals in a question caused four focused tests to fail. |
+| Backup and rollback | A disposable SQLite backup reopened with the original workspace and no operator grants or pending calculation runs. The original still returned its card. Disabling and re-enabling the feature invalidated the previous results. |
+| Coverage | 146 capabilities, 75 HTTP entry points, 19 workflows, 204 transitions and 70 rules. The new workflow has 24 transitions and 75 test bindings. |
+
+No live account was used. Real-model accuracy, cost, latency and unnecessary reviews still require a separately approved, spending-limited pilot. Keep the flag and legacy layout available until that pilot is complete.
 
 ## 1. The decision
 
