@@ -1,37 +1,18 @@
-import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { expect, type Page, test } from "@playwright/test";
 
-// Exercise the normal, non-demo entry point in an isolated data directory with no live services.
-async function start(dir: string, password: string) {
-  const proc = spawn(process.execPath, ["src/server/start.ts"], {
-    env: { CANTEIRO_DATA: dir, CANTEIRO_PASSWORD: password, PORT: "0" },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  const exited = once(proc, "exit");
-  const lines = createInterface({ input: proc.stdout });
-  const stop = async () => {
-    proc.kill("SIGTERM");
-    await exited;
-  };
-  for await (const line of lines) {
-    const match = line.match(/http:\/\/127\.0\.0\.1:\d+/);
-    if (match) return { url: match[0], stop };
-  }
-  throw Error("Falha na inicialização");
-}
+import { startServer } from "./server.ts";
+
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 test("password-protected first job survives restart and a client accepts exactly the published proposal", async ({
   browser,
 }) => {
   const root = await mkdtemp(join(tmpdir(), "canteiro-e2e-"));
   const password = randomUUID();
-  let server = await start(root, password);
+  let server = await startServer({ dir: root, password });
   let page = await browser.newPage();
   const login = async () => {
     await page.goto(server.url);
@@ -72,7 +53,7 @@ test("password-protected first job survives restart and a client accepts exactly
     // Release Chromium’s connections before waiting for graceful server shutdown.
     await page.close();
     await server.stop();
-    server = await start(root, password);
+    server = await startServer({ dir: root, password });
     page = await browser.newPage();
     await login();
     await expect(page.getByRole("heading", { name: "Reforma do ateliê" })).toBeVisible();
@@ -92,7 +73,7 @@ for (const automation of [false, true]) {
   }) => {
     const root = await mkdtemp(join(tmpdir(), "canteiro-settings-"));
     const password = randomUUID();
-    const server = await start(root, password);
+    const server = await startServer({ dir: root, password });
     const page = await browser.newPage();
     const other = await browser.newPage();
     const pause = (p: Page) => p.getByLabel("Pausar todas as buscas agendadas");

@@ -22,7 +22,16 @@ globalThis.fetch = async (url, options) => {
 
   const body = JSON.parse(options.body);
   if (!body.stream || body.store !== false || body.model !== "fixture-model") throw Error("Unexpected model options");
-  const reads = ["readMovement", "readMessages", "listEligibleBills", "checkExistingPayment"];
+  const mode = process.env.FIXTURE_SCENARIO;
+  const payment = mode === "payment" || mode === "suspend";
+  const reads =
+    mode === "delivery"
+      ? ["readMessages", "listOrders"]
+      : mode === "progress"
+        ? ["readMessages", "listTasks"]
+        : payment
+          ? ["readMovement", "readMessages", "listEligibleBills", "checkExistingPayment"]
+          : ["readMessages"];
   function respond(...output: ReturnType<typeof call>[]) {
     const event = { type: "response.completed", response: { status: "completed", output } };
     return new Response(`data: ${JSON.stringify(event)}\n\n`, {
@@ -39,7 +48,7 @@ globalThis.fetch = async (url, options) => {
     return respond(call("confirmCapability", { token: results[0].output }));
   if (!results.length) {
     record("read");
-    if (process.env.SUSPEND === "1") {
+    if (mode === "suspend") {
       const signal = options.signal;
       if (!signal) throw Error("No signal");
       await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
@@ -48,9 +57,18 @@ globalThis.fetch = async (url, options) => {
     }
     return respond(...reads.map((name) => call(name)));
   }
-  if (results.length !== reads.length || !options.body.includes("B1") || !options.body.includes("M1"))
+  if (results.length !== reads.length || (payment && !options.body.includes("B1")) || !options.body.includes("M1"))
     throw Error("Missing Pi tool results");
   record("finding");
+  if (!payment) {
+    const data =
+      mode === "progress"
+        ? { kind: "progress", task: "A1", progress: 70 }
+        : mode === "delivery"
+          ? { kind: "delivery", order: "O1", quantity: 20 }
+          : { kind: "followup", title: "Cotar bancada de granito" };
+    return respond(call("submitFinding", { finding: { ...data, reason: "Evidência da visita.", evidence: ["M1"] } }));
+  }
   return respond(
     call("submitFinding", {
       finding: {

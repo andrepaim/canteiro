@@ -1,115 +1,11 @@
-import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { expect, type Page, test } from "@playwright/test";
-import type { Workspace } from "../src/domain/types.ts";
-
-// Fixed sync timestamp across all connector calls, even across midnight.
-function connectors() {
-  const syncedAt = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-  const day = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  return `#!${process.execPath}
-const args = process.argv.slice(2), now = "${syncedAt}", date = "${day}T15:00:00Z"
-const send = data => console.log(JSON.stringify(data))
-const reply = data => send({success:true,data})
-if (!args.includes("--read-only")) process.exit(1)
-if (process.argv[1].endsWith("wacli")) {
-  if (args.includes("doctor")) reply({authenticated:true,session_revoked:false,store:{messages:2,chats:1,last_sync_at:now}})
-  else if (args.includes("messages") && args.includes("obra@g.us")) {
-    const base = {ChatJID:"obra@g.us",SenderJID:"cliente@lid",SenderName:"Cliente",Timestamp:date,FromMe:false,
-      IsForwarded:false,ReactionToID:"",MediaType:"",MediaCaption:"",Filename:"",MimeType:"",LocalPath:"",
-      Edited:false,Revoked:false,DeletedForMe:false}
-    reply({messages:[{...base,MsgID:"m1",Text:"Paguei o frete da cozinha."},
-      {...base,MsgID:"m2",Text:"mensagem privada"}],page:{has_more:false,next_cursor:null},source:{last_sync_at:now}})
-  } else process.exit(1)
-} else if (args.includes("status")) send({accounts:1,readOnly:{turnedOnBy:"--read-only"},latestSync:{status:"completed",completedAt:now}})
-else if (args.includes("transaction") && args.includes("conta-obra"))
-  send({limit:500,offset:0,total:1,rows:[{id:"bank-abc",date:new Date(date).toISOString(),amount:150,transactionType:"DEBIT",
-    currency:"BRL",status:"POSTED",isForecast:0,accountId:"conta-obra",description:"Entrega",importedDescription:"PIX Frete",
-    counterparty:"Sol Transportes",accountType:"BANK",rail:null,classification:null}]})
-else if (args.includes("schema")) send({tables:[{name:"accounts",columns:[{name:"id"},{name:"name"}]}]})
-else if (args.includes("query")) send({truncated:false,rows:[{name:"Conta Obras",id:"conta-obra"}]})
-else process.exit(1)
-`;
-}
-
-async function withAgent(page: Page, suspend: boolean, run: (host: string, dir: string) => Promise<void>) {
-  test.skip(process.platform === "win32", "Fixture executables use POSIX shebangs.");
-  const dir = await mkdtemp(join(tmpdir(), "canteiro-agent-"));
-  const password = randomUUID();
-  const exe = connectors();
-  await Promise.all(["saldo", "wacli"].map((name) => writeFile(join(dir, name), exe, { mode: 0o700 })));
-  const child = spawn(process.execPath, ["--import", "./e2e/agent-provider.ts", "src/server/start.ts"], {
-    env: {
-      HOME: dir,
-      PATH: dir,
-      PORT: "0",
-      CANTEIRO_DATA: dir,
-      CANTEIRO_PASSWORD: password,
-      CANTEIRO_AGENT: "1",
-      CANTEIRO_WACLI: "1",
-      CANTEIRO_SALDO: "1",
-      CANTEIRO_OPENAI_KEY: "fixture-only",
-      CANTEIRO_OPENAI_MODEL: "fixture-model",
-      SUSPEND: suspend ? "1" : "0",
-    },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  const exited = once(child, "exit");
-  try {
-    let host = "";
-    for await (const line of createInterface({ input: child.stdout })) {
-      const found = line.match(/http:\/\/127\.0\.0\.1:\d+/);
-      if (found) {
-        host = found[0];
-        break;
-      }
-    }
-    expect(host).toBeTruthy();
-    await page.context().route("https://**", (route) => route.abort());
-    await expect(
-      await page.request.post(`${host}/api/login`, { data: { password }, headers: { origin: host } }),
-    ).toBeOK();
-    await run(host, dir);
-  } finally {
-    if (child.exitCode === null) child.kill("SIGTERM");
-    await exited;
-    await rm(dir, { recursive: true, force: true });
-  }
-}
+import { setupProject, withAgent } from "./agent-fixture.ts";
 
 async function prepare(page: Page, host: string) {
-  const post = async (path: string, data: unknown) => {
-    const response = await page.request.post(`${host}/api/${path}`, { data, headers: { origin: host } });
-    await expect(response).toBeOK();
-    return response.json();
-  };
-  const current = async (): Promise<{ workspace: Workspace; today: string }> =>
-    (await page.request.get(`${host}/api/workspace`)).json();
-  let { workspace, today } = await current();
-  const command = async (type: string, data: unknown) => {
-    const result = await post("command", {
-      type,
-      data,
-      projectId: workspace.projects[0]?.id ?? "",
-      key: randomUUID(),
-      revision: workspace.revision,
-    });
-    workspace = result.workspace;
-  };
-  await command("project.new", {
-    name: "Obra em Santos",
-    client: "Cliente",
-    address: "",
-    start: today,
-    end: today,
-    description: "client@example.test",
-    status: "Em andamento",
-  });
+  const setup = await setupProject(page, host);
+  const { post, current, command, today } = setup;
   // Two otherwise identical bills require the selected conversation to disambiguate.
   for (const name of ["Frete da cozinha", "Frete do banheiro"])
     await command("finance.bill.add", {
@@ -131,8 +27,8 @@ async function prepare(page: Page, host: string) {
     ai: false,
     autoSupplier: "",
   });
-  const project = workspace.projects[0];
-  expect(await post("ai/collect", { projectId: project.id, revision: workspace.revision })).toMatchObject({ count: 3 });
+  const project = setup.project();
+  expect(await post("ai/collect", { projectId: project.id, revision: setup.revision() })).toMatchObject({ count: 3 });
   const { token } = await post("share", { id: project.id, days: 1, revision: (await current()).workspace.revision });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.goto(`${host}/#obra/${project.id}/connections`);
@@ -173,7 +69,7 @@ for (const approve of [true, false]) {
   test(
     approve ? "only confirmation posts an investigated PIX" : "a contractor can correct and reject an investigated PIX",
     async ({ page, request }) => {
-      await withAgent(page, false, async (host, dir) => {
+      await withAgent(page, "payment", async (host, dir) => {
         const { project, token, button, current } = await prepare(page, host);
         const client = { headers: { "x-canteiro-access": token } };
         const report = async () => {
@@ -228,7 +124,7 @@ for (const approve of [true, false]) {
 }
 
 test("cancelling an in-flight investigation aborts the model call and leaves the queue intact", async ({ page }) => {
-  await withAgent(page, true, async (host, dir) => {
+  await withAgent(page, "suspend", async (host, dir) => {
     const { button, current } = await prepare(page, host);
     const before = (await current()).workspace;
     const calls = () => readFile(join(dir, "calls"), "utf8");
