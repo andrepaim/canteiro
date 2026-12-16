@@ -2,6 +2,8 @@
 
 **Status** — Implementation available behind opt-in switches. This document records the design and release criteria. See the [implemented behavior and checks](development.md#pi-agent) and [Portuguese instructions](automation.md#agente-da-obra). Live account verification and the authorized field pilot remain release gates.
 
+The [operator implementation plan](operator-agent.md) describes a proposed extension to these investigations, starting with signed contract imports. Its [capability inventory](operator-capabilities.md) distinguishes proposed access from current behavior.
+
 The implementation keeps the original owner command names and compatibility exports. Scheduled work has a second server switch. The pilot uses OpenAI through the existing Canteiro account. Pi manages the tool loop. Failed investigations require manual retry to avoid unexpected charges. The inbox retains confirmed follow-ups and decisions across runs. Each investigation starts with fresh, scoped evidence.
 
 **Decision** — Keep one TypeScript repository, one Node server, one React application and one SQLite installation. Give the application sole authority over business state. Embed Pi on the server as the execution engine for a project-specific agent. The contractor can run every routine job operation with the agent disabled.

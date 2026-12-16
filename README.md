@@ -59,6 +59,8 @@ The optional **Agente da obra** can investigate a settled transaction against op
 
 The server embeds Pi. No separate CLI installation is needed. Manual and scheduled investigations are disabled by default. See the [private server setup](docs/deployment.md#agente-opcional), [contractor walkthrough](docs/automation.md#agente-da-obra) and [implementation and release gates](docs/development.md#pi-agent).
 
+**Proposed next steps** include importing a signed PDF into the schedule and budget, then extending the agent across the application. See the [operator implementation plan](docs/operator-agent.md) and [capability inventory](docs/operator-capabilities.md).
+
 ### Take the diary to the site and share the result
 
 <p align="center">
