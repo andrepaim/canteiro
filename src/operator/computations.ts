@@ -169,36 +169,32 @@ export function computations(scope: RequestScope, reads: ReturnType<typeof looku
     });
   }
   function finish(answer: string, requested?: string[]) {
-    const ids = requested ?? [...cards.keys()];
-    const selected = resolve(ids);
+    let selected = resolve(requested ?? [...cards.keys()]);
     const intent = identify(scope.goal);
     const expected = intent.operation;
-    // Only trusted presenters produce quantitative statements. Never persist
-    // the provider's copy of a result or present a forecast as a paid amount.
-    if (
-      scope.purpose === "question" &&
-      expected !== "unknown" &&
-      !selected.some(
+    // The recognizer can also match words in longer requests for drafts or
+    // comparisons. Keep these separate cards, but never show the wrong cutoff.
+    if (scope.purpose === "question" && intent.operation === "due")
+      selected = selected.filter(
         (card) =>
-          card.operation === expected &&
-          (intent.operation !== "due" ||
-            calls.some((c) => "input" in c && c.id === card.id && c.input.through === intent.through)),
-      )
-    ) {
+          card.operation !== "due" ||
+          calls.some((c) => "input" in c && c.id === card.id && c.input.through === intent.through),
+      );
+    if (scope.purpose === "question" && expected !== "unknown" && !selected.some((card) => card.operation === expected))
       answer = "Não foi possível confirmar o cálculo solicitado. Confira os registros ou recalcule no modo local.";
-      if (selected.length)
-        return {
-          answer,
-          recipe: { schema: 1 as const, day: scope.today, scope: scope.binding ?? "", calls, selected: ids },
-        };
-    }
-    if (!selected.length) {
-      if (scope.purpose === "question" && /\d|R\$|%/.test(answer))
-        answer = "Valor não confirmado. Confira os registros no modo local.";
-      return { answer };
-    }
-    const recipe: Recipe = { schema: 1, day: scope.today, scope: scope.binding ?? "", calls, selected: ids };
-    return { answer: "Confira os cálculos da obra abaixo.", recipe };
+    else if ((selected.length || scope.purpose === "question") && /\d|R\$|%/.test(answer))
+      answer = selected.length
+        ? "Confira os valores nos registros da obra."
+        : "Valor não confirmado. Confira os registros no modo local.";
+    if (!selected.length) return { answer };
+    const recipe: Recipe = {
+      schema: 1,
+      day: scope.today,
+      scope: scope.binding ?? "",
+      calls,
+      selected: selected.map((card) => card.id),
+    };
+    return { answer, recipe };
   }
   return { tool: tool(), consult, compute, finish, resolve };
 }

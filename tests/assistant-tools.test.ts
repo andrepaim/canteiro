@@ -53,6 +53,12 @@ it("binds computed answers to this run and refuses invented results", () => {
   mismatch.call("compute", { operation: "due", through: "today" });
   mismatch.submit(["r1"]);
   expect(mismatch.result().answer).toContain("Não foi possível confirmar");
+  expect(mismatch.result().recipe).toBeUndefined();
+  const matching = tools(s);
+  matching.call("compute", input);
+  const answer = "Só foi possível consultar as tarefas.";
+  matching.call("submitFinding", { finding: { answer, operations: [], results: ["r1"] } });
+  expect(matching.result().answer).toBe(answer);
 });
 
 it("keeps question turns read only even with write grants", () => {
