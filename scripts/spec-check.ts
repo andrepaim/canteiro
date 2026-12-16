@@ -16,7 +16,7 @@ function bind(entries: Map<string, string[]>, name: string, target: string) {
   entries.set(name, links);
 }
 
-export function check(workflows: Workflow[], inventory: Inventory, entities: Record<string, Entity>, complete = true) {
+export function check(workflows: Workflow[], inventory: Inventory, entities: Record<string, Entity>) {
   const errors: string[] = [];
   const mapping: Mapping = { capabilities: new Map(), routes: new Map(), pages: new Map(), commands: new Map() };
   function unique(context: string, values: string[]) {
@@ -148,21 +148,24 @@ export function check(workflows: Workflow[], inventory: Inventory, entities: Rec
     for (const r of w.requirements) {
       ruleIds.push(r.id);
       unique(r.id + " transition", r.transitions);
-      for (const refs of [r.success, r.rejection, r.browser ?? []]) unique(r.id + " evidence", refs);
+      for (const refs of [r.success, r.rejection, r.browser]) unique(r.id + " evidence", refs);
       for (const edge of r.transitions)
         requireRef(
           w.transitions.some((t) => t.id === edge),
           r.id,
           "transition " + edge,
         );
-      for (const name of [...r.success, ...r.rejection, ...(r.browser ?? [])]) {
+      for (const name of [...r.success, ...r.rejection, ...r.browser]) {
         used.add(name);
         if (!Object.hasOwn(w.cases, name)) {
           errors.push(r.id + " undeclared case " + name);
           continue;
         }
         const [path] = w.cases[name];
-        if (path.startsWith("e2e/") !== !!r.browser?.includes(name))
+        if (
+          path.startsWith("e2e/") !== r.browser.includes(name) ||
+          (r.browser.includes(name) && (r.success.includes(name) || r.rejection.includes(name)))
+        )
           errors.push(r.id + " wrong browser binding " + name);
         if (path.split("/").includes("..") || !existsSync(path)) errors.push(r.id + " missing test file " + path);
       }
@@ -174,7 +177,7 @@ export function check(workflows: Workflow[], inventory: Inventory, entities: Rec
   for (const name of Object.keys(mapping) as (keyof Mapping)[]) {
     for (const key of references[name]) if (!mapping[name].has(key)) gaps.push(`${name} ${key}`);
   }
-  if (complete) errors.push(...gaps.map((g) => "Unmapped " + g));
+  errors.push(...gaps.map((g) => "Unmapped " + g));
   if (errors.length) throw Error(errors.join("\n"));
   return { mapping, gaps };
 }

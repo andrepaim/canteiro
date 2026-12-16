@@ -8,7 +8,6 @@ Use Node 22.23.1 from `.mise.toml` and `mise.lock`, or install that release dire
 
 ```bash
 npm ci
-npm run inventory -- --check
 npx playwright install --with-deps --only-shell chromium
 npm run check
 npm run mutate
@@ -16,18 +15,24 @@ npm run mutate:agent
 npm audit --omit=dev
 ```
 
-Use `npx playwright install --only-shell chromium` if browser system dependencies are already installed. `npm run check` runs Biome, strict TypeScript, Vitest, Vite and the Chromium scenarios. `npm run format` formats source and tests. Run `npm run build` before testing UI changes or starting the server. Restart the process after server changes.
+Use `npx playwright install --only-shell chromium` if browser system dependencies are already installed. `npm run check` runs Biome, strict TypeScript, inventory and behavior checks, Vitest, Vite, both Chromium projects and evidence verification. `npm run format` formats source and tests. Run `npm run build` before testing UI changes or starting the server. Restart the process after server changes.
 
-[GitHub Actions](../.github/workflows/ci.yml) runs on every pull request, pushes to main and manual dispatch. New commits cancel the previous run for the same ref. The `check` job installs the locked dependencies, lints, typechecks, runs Vitest, builds the app, runs both Playwright projects in Chromium and audits production dependencies. Two parallel Stryker jobs enforce a 100% score for the targeted modules. One checks [currency and dates](../src/domain/common.ts) and [client visibility](../src/domain/portal.ts). The other checks the [agent scheduling policy](../src/agent/schedule.ts) and [operator authorization](../src/operator/authorization.ts).
+[GitHub Actions](../.github/workflows/ci.yml) runs on every pull request, pushes to main and manual dispatch. New commits cancel the previous run for the same ref. The `check` job installs the locked dependencies, repeats those checks and audits production dependencies. Two parallel Stryker jobs enforce a 100% score for the targeted modules. One checks [currency and dates](../src/domain/common.ts) and [client visibility](../src/domain/portal.ts). The other checks the [agent scheduling policy](../src/agent/schedule.ts) and [operator authorization](../src/operator/authorization.ts).
+
+### Behavior specifications
+
+Start with the [behavior map](specs/index.md) and [authoring guide](../spec/brief.md). Check the live capability inventory with `npm run inventory -- --check`. Run `npm run specs:check` to validate transitions, authorization, references and generated pages without launching browsers. Regenerate an intentional change using `npm run inventory` and `npm run specs:write`, then review the diff.
+
+Use `npm run check` for the full evidence run. It collects results during the usual test runs. A focused `npm test` or `npm run test:e2e` still works for debugging. Only the evidence reporters can satisfy the final check. Keep their local files under the ignored `reports/specs/` directory.
 
 ### Browser scenarios
 
-Run `npm run build` first. Use `npm run test:e2e` to run all 60 scenarios, or select a Playwright project.
+Run `npm run build` first. Use `npm run test:e2e` to run all 66 scenarios, or select a Playwright project.
 
 | Command | Coverage |
 | --- | --- |
 | `npm run test:e2e -- --project=app` | 20 existing scenarios, including [five viewport widths](../e2e/layout.spec.ts), [restart and concurrent edits](../e2e/restart.spec.ts) and [PIX investigations](../e2e/agent.spec.ts) |
-| `npm run test:e2e -- --project=audit` | 40 isolated scenarios in [e2e/audit](../e2e/audit) |
+| `npm run test:e2e -- --project=audit` | 46 isolated scenarios in [e2e/audit](../e2e/audit) |
 | `npm run test:e2e -- --list` | List every case without opening a browser |
 
 The app project uses one worker to serialize tests that share the demo on port 4367. Override the port with `CANTEIRO_TEST_PORT`. Each audit test starts a separate loopback server on a system-assigned port. This lets Playwright run independent cases concurrently without sharing project records. The private servers use temporary data directories and synthetic credentials. No live WhatsApp, Saldo or OpenAI account is required.
@@ -42,6 +47,10 @@ The app project uses one worker to serialize tests that share the demo on port 4
 | [Agent investigations, permissions, duplicate requests and scheduling](../e2e/audit/agent-fields.spec.ts) | 7 |
 | [Contract import, client visibility, installment review and private costs](../e2e/audit/contracts.spec.ts) | 3 |
 | [Operator permissions, reviewed and automatic changes, PDF handoff](../e2e/audit/operator.spec.ts) | 4 |
+| [WhatsApp PDF consent and private filing](../e2e/audit/intake.spec.ts) | 1 |
+| [Schedule delay and dependency cycle rejection](../e2e/audit/field.spec.ts) | 1 |
+| [Invoice matching and bank evidence permissions](../e2e/audit/invoices.spec.ts) | 2 |
+| [Saldo transfer and incoming payment review with a public link](../e2e/audit/settlements.spec.ts) | 2 |
 
 The two scheduler scenarios run across the server's real one-minute interval. They check that a paused workspace stays idle and an enabled one prepares a suggestion without importing or paying anything. To debug a failed local run, open its trace with `npx playwright show-trace <path-to-trace.zip>`. Browser emulation cannot verify phone camera hardware or microphone permissions.
 

@@ -98,6 +98,7 @@ For an empty, persistent workspace, run `npm start` and open [127.0.0.1:4330](ht
 | Build a quote, manage changes and reconcile a payment | [Orçamento, adicionais e caixa](docs/finance.md) |
 | Try a brief or review a chat, statement, photo or voice note | [Assistente e caixa de entrada](docs/intelligence.md) |
 | Host the client view, manage access or restore a backup | [Instalação e operação](docs/deployment.md) |
+| Trace a permission or workflow to its rules and tests | [Behavior map](docs/specs/index.md) · [Authoring guide](spec/brief.md) |
 | Understand the architecture and reproduce CI | [Development](docs/development.md) · [Delivery plan](docs/PLAN.md) |
 
 The automated suite uses local fixtures. Before relying on the estimates or reconciliation, compare the results with one closed week of your own records. See the [pilot checklist](docs/usage.md#piloto).

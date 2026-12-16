@@ -30,11 +30,15 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run inventory -- --check
-      - run: npm test
+      - run: npm run specs:check
+      - run: npm run specs:evidence -- --start
+      - run: npm run test:evidence
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
       - name: Run all Chromium scenarios (app and audit)
-        run: npm run test:e2e
+        run: npm run test:e2e:evidence
+      - name: Verify required cases ran once and passed in this job
+        run: npm run specs:evidence
       - run: npm audit --omit=dev
 
   mutate:

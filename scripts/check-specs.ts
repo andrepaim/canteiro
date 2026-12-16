@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { catalog } from "../spec/catalog.ts";
-import { enforceComplete, workflows } from "../spec/index.ts";
+import { workflows } from "../spec/index.ts";
 import { inventory } from "./inventory.ts";
 import { check } from "./spec-check.ts";
 import { documents } from "./spec-docs.ts";
@@ -8,7 +8,7 @@ import { documents } from "./spec-docs.ts";
 async function main() {
   const write = process.argv[2] === "--write";
   const live = await inventory();
-  const { mapping, gaps } = check(workflows, live, catalog, enforceComplete);
+  const { mapping, gaps } = check(workflows, live, catalog);
   const files = documents(workflows, live, catalog, mapping, gaps);
   const dir = "docs/specs/";
   if (write) mkdirSync(dir, { recursive: true });

@@ -31,7 +31,7 @@ const requirement = z.strictObject({
   transitions: ids,
   success: ids,
   rejection: ids,
-  browser: ids.optional(),
+  browser: ids,
 });
 export const workflowSchema = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),

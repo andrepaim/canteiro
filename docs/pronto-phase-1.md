@@ -2,6 +2,20 @@
 
 Planning baseline · `docs/pi-agent-refactor-plan` at `c16ef4f` · [Operator implementation](operator-agent.md) · [Current permission inventory](operator-registry.md) · [Development checks](development.md)
 
+## Implementation record
+
+The [behavior map](specs/index.md) and [maintenance guide](../spec/brief.md) accompany the seven changes on this branch. The sections below retain the original scope and acceptance criteria. The final scope covers 18 workflows, 180 transitions and 61 rules. All 128 capabilities, 75 HTTP entries, 61 commands and 18 owner pages have a mapping. Rules can share examples. Each rule requires positive, refusal or recovery, and browser evidence.
+
+**Pilot decision.** Keep the checks. In an isolated copy, bypassing owner authorization and accepting a stale contract preview produced two incorrect HTTP 200 responses. The guest and concurrency tests failed as expected, requiring 401 and 409 respectively. The production handlers are unchanged. The structural checker also rejected a hand-edited contract report and the evidence checker rejected a missing browser report. The additional scenarios cover consent, scheduling, invoicing, individual bank permissions and settlement review.
+
+**Measured validation cost.** On a clean install with Node 22.23.1, the local `npm run check` took 3 minutes 58 seconds with another mutation job running. All 369 Vitest tests and 66 Chromium scenarios passed. The reporters matched 245 distinct examples across the 61 requirements, including 50 browser cases. The other tests still run in full. Separate timings on the same machine totaled about 7.2 seconds for inventory, structural checks, session creation and evidence verification, below the 30-second target. These are local measurements. Hosted CI time and ongoing review effort remain to be measured.
+
+**Mutation testing.** Both existing thresholds passed at 100%. Scheduling and authorization took 44 seconds and killed all 125 mutations. The currency, date and client visibility job took 14 minutes 34 seconds. It killed 78 mutations with no survivors or timeouts. Stryker excluded 17 compile errors and two initialization failures caused by invalid locale and currency values.
+
+**Evidence checks.** In a disposable copy of the run, marking the contract wizard case as skipped failed CON-001. Returning the original report passed. The consumed session could not be reused, and starting a new session rejected the old results. All 18 diagrams rendered locally in Chromium with Mermaid 11.12.2.
+
+**Follow-up.** The most useful next experiment is to generate sequences of edits, retries and link changes around contract preview. Measure whether they catch defects beyond the current stale-approval and replay tests. Keep the existing decision that a payment with newly visible client effects requires review. Reconsider that rule only with a separate product decision. No additional agent permissions or runtime dependency are part of this phase.
+
 ## Decision and scope
 
 Adopt three ideas from [Pronto’s specification methodology](https://github.com/bonisoft3/pronto#the-specification-ladder) in the current application. Give requirements stable identities, describe workflows as explicit transitions, and require evidence for consequential rules. A developer or coding agent should be able to answer “who can do this, when, what changes, and which test would fail if we broke it?” from one workflow page.
@@ -27,7 +41,7 @@ Keep separate the person initiating a request, the permissions granted to the op
 
 ## 2. Deliverables and conventions
 
-Proposed repository layout, with paths relative to the repository root.
+Selected implementation files, relative to the repository root.
 
 ```text
 spec/
@@ -37,11 +51,15 @@ spec/
   workflows/
     contracts.ts           First complete example
     operator.ts            Requests, approvals, cancellation and replay
-    deliveries.ts          WhatsApp intake, inventory and cost
-    reconciliation.ts      Saldo evidence and settlement
+    field.ts               Delivery, inventory, team and planning
+    finance.ts             Saldo evidence, accounting and settlement
+    commercial.ts          Agreements, guest access, installation and connectors
   index.ts                 Explicit list of declarations
 scripts/
   check-specs.ts           Read-only validation, reports and explicit write mode
+  spec-check.ts            Structural and authorization checks
+  spec-docs.ts             Deterministic Markdown and diagrams
+  spec-evidence.ts         Check runner reports against the declared cases
   inventory.ts             Shared collection logic for both inventory commands
 tests/spec/
   checker.test.ts          Intentionally broken declarations
@@ -88,24 +106,22 @@ The following states are labels derived for testing. They do not require new dat
 
 **Permission distinction.** The operator key `contract.draft` allows conditional private preparation. The key `contract.apply` routes the owner to review and has no authority to commit the plan. The owner endpoint `POST /api/contracts/:id/apply` performs that commit. The key `contract.accept` is reserved for people. Separate these bindings even when an event and a capability share a name.
 
-### Example of the proposed declaration
+### Example from the implemented workflow
+
+The [contract declarations](../spec/workflows/contracts.ts) keep the rule separate from its transition descriptions and bindings. [CON-004](specs/contracts.md#con-004) links the rule to the owner endpoint and the handoff path.
 
 ```ts
 {
   id: "CON-004",
-  title: "Applying an import does not register acceptance or payment",
-  transition: "contracts.ownerApply",
-  entry: { method: "POST", path: "/api/contracts/:id/apply" },
-  authorizer: "owner",
-  from: "reviewable",
-  to: "applied",
-  requiredEffects: ["import.receipt"],
-  forbiddenEffects: ["agreement.accepted", "payment.posted"],
-  evidence: ["contracts.apply.reviewed", "contracts.apply.stale", "contracts.apply.retry"]
+  rule: "Pi can prepare or forward a private draft. Only an owner can apply the plan. Applying writes a receipt without registering acceptance or posting money.",
+  transitions: ["prepare", "handoff", "apply", "schedule"],
+  success: ["handoff-tool", "expiry", "signed", "guest"],
+  rejection: ["handoff-tool", "guest"],
+  browser: ["handoff", "new-job"],
 }
 ```
 
-The names are proposed identifiers. The checker must resolve them to registered outcomes and executed cases. The effects are assertions about what changed, never commands that drive the application.
+The effects are assertions about what changed. The application never executes the declarations.
 
 ### Independent acceptance examples
 

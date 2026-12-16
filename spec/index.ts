@@ -6,4 +6,3 @@ import { workflows as finance } from "./workflows/finance.ts";
 import { workflows as operator } from "./workflows/operator.ts";
 
 export const workflows: Workflow[] = [...contracts, ...operator, ...field, ...finance, ...commercial];
-export const enforceComplete = true;

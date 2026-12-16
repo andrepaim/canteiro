@@ -53,11 +53,19 @@ function example() {
       },
     ],
     requirements: [
-      { id: "SAM-001", rule: "Owner only", transitions: ["save"], success: ["apply"], rejection: ["refuse"] },
+      {
+        id: "SAM-001",
+        rule: "Owner only",
+        transitions: ["save"],
+        success: ["apply"],
+        rejection: ["refuse"],
+        browser: ["ui"],
+      },
     ],
     cases: {
       apply: ["tests/spec/checker.test.ts", "example approval"],
       refuse: ["tests/spec/checker.test.ts", "example refusal"],
+      ui: ["e2e/finance.spec.ts", "example approval in browser"],
     },
   };
   return { live, workflow, catalog, validate: () => check([workflow], live, catalog) };
@@ -109,6 +117,8 @@ it.each([
   ["missing rejection", "rejection", ({ workflow }) => (workflow.requirements[0].rejection = [])],
   ["invalid case", "undeclared case", ({ workflow }) => (workflow.requirements[0].success = ["missing"])],
   ["missing file", "missing test file", ({ workflow }) => (workflow.cases.apply[0] = "tests/../example.test.ts")],
+  ["missing browser", "browser", ({ workflow }) => (workflow.requirements[0].browser = [])],
+  ["browser reused as unit", "browser binding", ({ workflow }) => (workflow.requirements[0].success = ["ui"])],
   ["wrong runner", "browser binding", ({ workflow }) => (workflow.requirements[0].browser = ["apply"])],
 ] satisfies [string, string, (data: ReturnType<typeof example>) => void][])("reports %s", (_, reason, breakIt) => {
   const data = example();

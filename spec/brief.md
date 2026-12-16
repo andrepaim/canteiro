@@ -16,3 +16,29 @@ Start with the [behavior map](../docs/specs/index.md). Follow a capability, scre
 4. Regenerate the reviewed reports with `npm run inventory` and `npm run specs:write`. Check the diff for changed grants, client exposure and unplanned effects. Run `npm run inventory -- --check` and `npm run specs:check` on a clean tree. Never edit generated pages to resolve a discrepancy.
 
 Reachability checks trace declared edges. They cannot prove that all guards are satisfiable. An executed example covers specific data. It cannot prove every combination or live provider behavior.
+
+## Vocabulary
+
+An **actor** initiates an event. An **authorizer** supplies the decision or current delegation. A scheduled trigger starts work without a click. A lifecycle trigger records a consequence such as expiry. Neither can grant permission. A terminal state ends this instance of the workflow. A new attempt can start a different instance.
+
+The [effects and entity catalog](../docs/specs/index.md#entities) distinguishes reads, temporary work, private records, workspace changes, client exposure and external requests. List all that apply. For example, a private extraction can also send text to a model. Describe consent, destination, data sent and retry behavior. Local rollback cannot recall a request already sent.
+
+## Verify the change
+
+Use [the development setup](../docs/development.md#reproduce-the-checks) and run `npm run check`. To diagnose the evidence stage, run the same steps in order from the repository root after the structural checks.
+
+```bash
+npm run specs:evidence -- --start
+npm run test:evidence
+npm run build
+npm run test:e2e:evidence
+npm run specs:evidence
+```
+
+Every rule needs a Vitest success case, a Vitest refusal or recovery case and a Playwright case. A single test may assert several outcomes. The case key is local to the workflow. Its binding uses the exact file and expanded test title, with the Playwright project inferred from the path. Keep titles unique within a file. If a title changes, preserve the key and update its binding. Use synthetic fixtures in all examples.
+
+Reporters store session-specific hashes and outcomes under `reports/specs/`. The session expires after 30 minutes and is consumed on success. CI also binds the session to its run, attempt, job and commit. For a missing case, check the printed workflow, rule, case key, runner and path. Confirm that the test ran once, passed and still asserts the promised result. Start a fresh session after a skip, retry, failure or partial run. Never commit runner output.
+
+The checker collects the Fastify routes on an in-memory demo server. It reads the registry and inspects the owner menu and literal command dispatch in TypeScript. If dispatch moves away from a `switch (type)` or equality checks against `type`, update the [collector](../scripts/inventory.ts) and its [fixtures](../tests/spec/checker.test.ts) together. Check the actual handler, UI state, authorization and rejection assertions during review. The linkage check cannot judge the meaning of an assertion.
+
+If the checker itself regresses, preserve the independent application tests and fix or revert the development tooling separately. Removing these declarations requires no production migration or permission changes.
