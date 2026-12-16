@@ -5,7 +5,7 @@ import { calculationGrants } from "./calculationGrants.ts";
 import { allowsProjection, permittedSections } from "./computationAccess.ts";
 import type { Computation } from "./computationTypes.ts";
 import { lookups, type OperatorScope } from "./lookups.ts";
-import { dueComputation } from "./dueComputation.ts";
+import { queryComputations } from "./queryComputations.ts";
 import { permission, type Rules } from "./registry.ts";
 import type { Purpose, Recipe, ResultCard } from "./types.ts";
 
@@ -16,7 +16,7 @@ export type RequestScope = OperatorScope & {
   otherRules?: Map<string, Rules>;
   binding?: string;
 };
-const handlers: Record<string, Computation> = { due: dueComputation };
+const handlers: Record<string, Computation> = queryComputations;
 const blocked = () => Error("Cálculo indisponível para estas fontes e permissões.");
 const offsetSchema = z.int().min(0).max(100000);
 const request = z.looseObject({
