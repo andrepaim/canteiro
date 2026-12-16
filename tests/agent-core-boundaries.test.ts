@@ -34,9 +34,17 @@ function dependencies(entries: string[]) {
 }
 
 it("mantém o domínio e o navegador independentes de Pi, credenciais e serviços externos", () => {
-  const core = dependencies(["src/domain/workspace.ts", "src/domain/portal.ts", "src/application/review.ts"]);
+  const core = dependencies([
+    "src/domain/workspace.ts",
+    "src/domain/portal.ts",
+    "src/application/review.ts",
+    "src/inbox/local.ts",
+  ]);
   const ui = dependencies(["src/main.tsx"]);
   expect(core).toContain("src/inbox/model.ts");
+  expect(core).toContain("src/application/assistant/queries.ts");
+  expect(ui).toContain("src/application/assistant/queries.ts");
+  expect(core.filter((file) => file.startsWith("src/operator/"))).toEqual([]);
   expect(ui).toContain("src/site/Report.tsx");
   const prohibited =
     /^(?:@earendil-works\/|openai$|@anthropic-ai\/|node:|better-sqlite3|src\/(?:server\/|agent\/|connections\/(?:private|plan|chatgpt)\.ts|intelligence\/(?:openai|analyze|live)\.ts))/;
