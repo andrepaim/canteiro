@@ -18,7 +18,7 @@ export function clearOperatorBackup(sql: Database.Database) {
   if (!sql.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='operator_runs'").get()) return;
   sql.exec(`DELETE FROM operator_permissions;
  DELETE FROM operator_runs WHERE json_extract(payload,'$.status')!='applied';
- UPDATE operator_runs SET payload=json_set(payload,'$.goal','','$.answer','','$.refs',json('[]'),'$.operations',json('[]'),'$.changes',json('[]'));`);
+ UPDATE operator_runs SET payload=json_set(json_remove(payload,'$.recipe','$.requestKey'),'$.goal','','$.answer','','$.refs',json('[]'),'$.operations',json('[]'),'$.changes',json('[]'));`);
 }
 
 // Use an independent schema in the same database so domain writes and
@@ -136,7 +136,7 @@ export function operatorStore(sql: Database.Database) {
         .run(before);
       sql
         .prepare(
-          `UPDATE operator_runs SET payload=json_set(payload,'$.goal','','$.answer','','$.refs',json('[]'),'$.operations',json('[]'),'$.changes',json('[]')) WHERE created<? AND json_extract(payload,'$.status')='applied' AND json_extract(payload,'$.goal')!=''`,
+          `UPDATE operator_runs SET payload=json_set(json_remove(payload,'$.recipe','$.requestKey'),'$.goal','','$.answer','','$.refs',json('[]'),'$.operations',json('[]'),'$.changes',json('[]')) WHERE created<? AND json_extract(payload,'$.status')='applied' AND json_extract(payload,'$.goal')!=''`,
         )
         .run(before);
     },

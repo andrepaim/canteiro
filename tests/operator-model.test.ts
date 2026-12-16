@@ -37,7 +37,9 @@ it("mapeia as leituras e propostas de cada permissão, sem cadastrar decisões h
   const scope = sample();
   const reads = lookups(scope);
   const entries = proposals(scope, reads);
-  expect(new Set(reads.keys)).toEqual(new Set(capabilities.filter((c) => c.level === "read").map((c) => c.key)));
+  expect(new Set(reads.keys)).toEqual(
+    new Set(capabilities.filter((c) => c.level === "read" && !c.calculation).map((c) => c.key)),
+  );
   expect(new Set([...Object.keys(entries), ...handoffs])).toEqual(
     new Set(capabilities.filter((c) => c.level === "auto" || c.level === "review").map((c) => c.key)),
   );

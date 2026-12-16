@@ -355,6 +355,27 @@ function RuleEditor({
           {project.name} · {groups[cap.page]}
         </p>
         {cap.description && <p>{cap.description}</p>}
+        {cap.calculation?.sections && (
+          <div className="op-inset">
+            <h4>Autorize pelo menos uma seção</h4>
+            <small>
+              Cada seção exige todas as consultas indicadas. Desligar o cálculo mantém as consultas autorizadas
+              separadamente.
+            </small>
+            {Object.entries(cap.calculation.sections).map(([name, keys]) => (
+              <div className="row" key={name}>
+                {keys.map((key) => (
+                  <button type="button" key={key} className="btn small" onClick={() => edit(lookup(key))}>
+                    {actionName(key)}
+                  </button>
+                ))}
+                <small>
+                  {keys.every((key) => permission(key, activeRules, today) === "read") ? "Permitido" : "Desativado"}
+                </small>
+              </div>
+            ))}
+          </div>
+        )}
         {!!cap.requires.length && (
           <div className="op-inset">
             <h4>Permissões necessárias</h4>
@@ -627,6 +648,8 @@ function effective(cap: Capability, { view, today, workspace, activeRules }: Pan
   if (original.startTime && !activeRules[cap.key])
     return { mode: "off", reason: "Fora do horário autorizado." } as const;
   if (blocked.length) return { mode: "off", reason: `Ative também · ${blocked.map(actionName).join(", ")}` } as const;
+  if (cap.calculation?.sections && manual === "off")
+    return { mode: "off", reason: "Autorize as consultas de pelo menos uma seção." } as const;
   if (view.shadow && manual === "auto") return { mode: "review", reason: "Modo de teste ativo." } as const;
   return {
     mode: manual,
@@ -648,7 +671,8 @@ export function Permissions(props: PanelProps) {
     setSelected(next);
   }
   const [notice, tell] = useState("");
-  const rows = capabilities
+  const catalog = capabilities.filter((cap) => view.unified || !cap.calculation);
+  const rows = catalog
     .map((cap) => {
       const activity = view.activity.find((a) => a.key === cap.key);
       const pending = view.drafts.some((d) => d.status === "review" && d.operations.some((o) => o.key === cap.key));
@@ -715,7 +739,7 @@ export function Permissions(props: PanelProps) {
         </p>
       )}
       <small>
-        {project.name} · {rows.length} de {capabilities.length} ações
+        {project.name} · {rows.length} de {catalog.length} ações
       </small>
       {Object.entries({ ...groups, internal: "Funcionamento do sistema" }).map(([page, label]) => {
         const items = rows.filter((r) => r.group === page);

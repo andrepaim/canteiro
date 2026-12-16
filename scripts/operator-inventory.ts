@@ -10,7 +10,9 @@ const lines = [
   "",
   "## Permission ceilings",
   "",
-  "All optional grants start disabled. The table gives the highest permitted level for each capability. See the [conditions](operator-permissions.md) and [owner guide](operador.md). A blank command indicates a query, specialized handler or handoff. The model can only request typed lookups and proposals.",
+  "All optional grants start disabled. The table gives the highest permitted level for each capability. See the [conditions](operator-permissions.md) and [owner guide](operador.md). A blank command indicates a query, specialized handler or handoff. The model can only request typed lookups, calculations and proposals.",
+  "",
+  "For calculations with named sections, enable at least one section. Each section requires all of its listed reads. Calculations are available only when the unified assistant is enabled.",
   "",
   "| Key | Screen | Action | Ceiling | Owner command | Required reads | Available settings |",
   "| --- | --- | --- | --- | --- | --- | --- |",
@@ -25,7 +27,12 @@ for (const c of capabilities) {
         c.label,
         c.level,
         code(c.command ?? ""),
-        c.requires.map(code).join(", "),
+        [
+          ...c.requires.map(code),
+          ...Object.entries(c.calculation?.sections ?? {}).map(
+            ([name, keys]) => name + " (" + keys.map(code).join(" + ") + ")",
+          ),
+        ].join(", "),
         c.fields.join(", "),
       ].join(" | ") +
       " |",

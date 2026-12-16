@@ -42,10 +42,17 @@ export function check(workflows: Workflow[], inventory: Inventory, entities: Rec
   );
   unique("routes", inventory.routes);
   unique("pages", inventory.pages);
+  function prerequisites(cap: Inventory["capabilities"][number]) {
+    const sections = cap.calculation?.sections ?? {};
+    for (const [name, keys] of Object.entries(sections))
+      if (!keys.length) errors.push(cap.key + " empty section " + name);
+    return [...cap.requires, ...Object.values(sections).flat()];
+  }
   for (const cap of inventory.capabilities) {
     requireRef(inventory.pages.includes(cap.page), cap.key, "page " + cap.page);
     if (cap.command) requireRef(inventory.commands.includes(cap.command), cap.key, "command " + cap.command);
-    for (const key of cap.requires) requireRef(caps.get(key)?.level === "read", cap.key, "prerequisite read " + key);
+    for (const key of prerequisites(cap))
+      requireRef(caps.get(key)?.level === "read", cap.key, "prerequisite read " + key);
   }
   // A prerequisite cycle would prevent evaluating permissions at all.
   const checked = new Set<string>();
@@ -55,7 +62,8 @@ export function check(workflows: Workflow[], inventory: Inventory, entities: Rec
       errors.push("Cyclic read prerequisites " + [...stack, key].join(" → "));
       return;
     }
-    for (const next of caps.get(key)?.requires ?? []) visit(next, [...stack, key]);
+    const cap = caps.get(key);
+    if (cap) for (const next of prerequisites(cap)) visit(next, [...stack, key]);
     checked.add(key);
   }
   for (const key of caps.keys()) visit(key, []);

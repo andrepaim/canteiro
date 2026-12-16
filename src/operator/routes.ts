@@ -10,6 +10,8 @@ import { label, shift } from "../domain/common.ts";
 import type { Project, Workspace } from "../domain/types.ts";
 import { Refusal } from "../server/storage.ts";
 import { canCommit, canDelegate } from "./authorization.ts";
+import { calculationGrants } from "./calculationGrants.ts";
+import { type RequestScope, rehydrate } from "./computations.ts";
 import { contracts } from "./contractStorage.ts";
 import { executeBatch, operationSchema, prepareBatch } from "./execute.ts";
 import { runOperator } from "./model.ts";
@@ -30,6 +32,7 @@ const ask = update.extend({
     .array(label)
     .max(10)
     .refine((v) => new Set(v).size === v.length),
+  purpose: z.enum(["question", "action"]).optional(),
   consent: z.literal(true),
 });
 const stale = () => new Refusal("Os dados ou as permissões mudaram. Atualize e confira a solicitação.", 409);
@@ -51,6 +54,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
   const imports = contracts(db.sql, time);
   const active = new Map<string, { project: string; controller: AbortController; done: Promise<void> }>();
   let closed = false;
+  const unified = () => process.env.CANTEIRO_UNIFIED_ASSISTANT === "1";
   const available = () => !closed && !d.demo && process.env.CANTEIRO_AGENT === "1";
   const scheduledAvailable = () => available() && process.env.CANTEIRO_AGENT_SCHEDULED === "1";
   const now = () => new Date(time()).toISOString();
@@ -93,17 +97,22 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     cleanup(w);
     for (const p of w.projects) {
       const current = settings(p);
+      if (!unified() && calculationGrants.some((c) => current.rules[c.key])) {
+        for (const c of calculationGrants) delete current.rules[c.key];
+        reset(p.id, current, "Assistente unificado desligado. Autorize os cálculos novamente.", "operator.settings");
+      }
       if (!scheduledAvailable() && Object.values(current.rules).some((r) => r.scheduled)) {
         for (const rule of Object.values(current.rules)) delete rule.scheduled;
         reset(p.id, current, "Agendamento desligado no servidor. Autorize a rotina novamente.", "operator.settings");
       }
     }
   });
-  function view(id: string): OperatorView {
+  function view(id: string, session?: string): OperatorView {
     const p = current(id);
     const enabled = available();
     const s = enabled ? settings(p) : store.settings(id);
     return {
+      unified: unified(),
       available: enabled,
       configured: enabled && d.options().model,
       scheduledAvailable: scheduledAvailable(),
@@ -114,7 +123,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
       dailyLimit: s.dailyLimit,
       rules: enabled ? s.rules : {},
       used: store.used(id, today()),
-      drafts: enabled ? store.list(id) : [],
+      drafts: enabled ? store.list(id).map((row) => present(row, session)) : [],
       activity: enabled ? store.history(id) : [],
     };
   }
@@ -128,7 +137,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     reset(id, s, reason, key);
     return view(id);
   }
-  app.get("/api/agent/permissions", async (req) => view(project.parse(req.query).projectId));
+  app.get("/api/agent/permissions", async (req) => view(project.parse(req.query).projectId, d.owner(req)));
   app.post("/api/agent/permissions", async (req) => {
     const {
       projectId,
@@ -149,6 +158,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     const { key } = z.object({ key: label }).parse(req.params);
     const { projectId, version: v, rule } = update.extend({ rule: ruleSchema }).parse(req.body);
     return configure(projectId, v, key, (s) => {
+      if (!unified() && calculationGrants.some((c) => c.key === key)) throw denied();
       const valid = validateRule(key, rule);
       if (valid.scheduled && !scheduledAvailable()) throw denied();
       s.rules[key] = valid;
@@ -199,6 +209,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
   });
 
   function authorize(w: Workspace, row: Draft, session: string) {
+    if (row.purpose && !unified()) throw stale();
     const p = current(row.projectId, w),
       s = settings(p);
     s.rules = effectiveRules(s.rules, time());
@@ -239,11 +250,66 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     return s;
   }
 
+  function scopeFor(row: Draft, w: Workspace, s: Settings) {
+    const targets = row.refs
+      .filter((ref) => ref.startsWith("project:"))
+      .map((ref) => {
+        const id = ref.slice(8),
+          other = settings(current(id, w));
+        return { id, version: other.version, rules: effectiveRules(other.rules, time()) };
+      });
+    const enabled = unified() && (!!row.purpose || row.scheduled);
+    return {
+      unified: enabled,
+      purpose: row.purpose,
+      otherRules: new Map(targets.map((t) => [t.id, t.rules])),
+      binding: digest([enabled, row.projectId, row.revision, row.version, s.rules, targets]),
+    };
+  }
+  function context(row: Draft, w: Workspace, s: Settings): RequestScope {
+    const p = current(row.projectId, w);
+    return {
+      w,
+      p,
+      rules: s.rules,
+      ...scopeFor(row, w, s),
+      events: db.events().filter((event) => (event as { project: string }).project === row.projectId),
+      runs: store.list(row.projectId),
+      contracts: p.files.some((f) => row.refs.includes(f.id))
+        ? imports.list(p.id).filter((c) => row.refs.includes(c.fileId))
+        : [],
+      today: today(),
+      scheduled: row.scheduled,
+      goal: row.goal,
+      refs: row.refs,
+    };
+  }
+
+  // Recipes stay private. Regenerate cards from the same authorized snapshot
+  // without another provider call. Never reinterpret a later revision as history.
+  function present(row: Draft, session?: string): Draft {
+    const { recipe, ...result } = row;
+    if (!recipe) return result;
+    try {
+      if (!session || !["answered", "review"].includes(row.status)) throw stale();
+      const w = db.read(),
+        s = authorize(w, row, session);
+      result.cards = rehydrate(context(row, w, s), recipe);
+    } catch {
+      result.staleCards = true;
+      result.answer = "Cálculo desatualizado. Confira as permissões e recalcule com os dados atuais.";
+    }
+    return result;
+  }
+
   function guard(row: Draft, session: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const stored = store.get(row.id);
     if (!stored || stored.status !== row.status || stored.digest !== row.digest) throw stale();
-    return authorize(db.read(), row, session);
+    const w = db.read();
+    const s = authorize(w, row, session);
+    if (row.recipe && (row.recipe.day !== today() || row.recipe.scope !== scopeFor(row, w, s).binding)) throw stale();
+    return s;
   }
   function apply(
     row: Draft,
@@ -314,25 +380,14 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     try {
       const initialGrant = guard(row, session, signal);
       const started = today();
+      const scope = context(row, db.read(), initialGrant);
       const check = () => {
         const s = guard(row, session, signal);
-        if (today() !== started || digest(s.rules) !== digest(initialGrant.rules)) throw stale();
+        if (today() !== started || scopeFor(row, db.read(), s).binding !== scope.binding) throw stale();
         return s;
       };
-      const w = db.read();
       const result = await runOperator({
-        w,
-        p: current(row.projectId, w),
-        rules: check().rules,
-        events: db.events().filter((event) => (event as { project: string }).project === row.projectId),
-        runs: store.list(row.projectId),
-        contracts: current(row.projectId, w).files.some((f) => row.refs.includes(f.id))
-          ? imports.list(row.projectId).filter((c) => row.refs.includes(c.fileId))
-          : [],
-        today: today(),
-        scheduled: row.scheduled,
-        goal: row.goal,
-        refs: row.refs,
+        ...scope,
         source: provider(d.ai),
         signal,
         guard: check,
@@ -340,6 +395,8 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
       });
       check();
       row.answer = result.answer;
+      if (result.recipe) row.recipe = result.recipe;
+      if (row.purpose === "question" && (result.operations.length || result.contractIds?.length)) throw denied();
       if (result.contractIds) row.contractIds = result.contractIds;
       row.operations = operations.parse(result.operations);
       if (row.operations.length) await preview(row, session, true, signal);
@@ -367,10 +424,11 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     const { projectId, key, goal, refs, version, revision } = input;
     const fingerprint = digest([input, scheduled]);
     const existing = store.replay(key, fingerprint);
-    if (existing) return existing;
+    if (existing) return present(existing, session);
     const id = randomUUID();
     const created = now();
     const row: Draft = {
+      ...(input.purpose ? { purpose: input.purpose, requestKey: scheduled ? undefined : key } : {}),
       id,
       projectId,
       created,
@@ -392,7 +450,14 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
       error: "",
     };
     const s = authorize(db.read(), row, session);
-    if (!capabilities.some((c) => permission(c.key, s.rules, today(), scheduled) !== "off")) throw denied();
+    if (
+      !capabilities.some(
+        (c) =>
+          (!c.calculation || (unified() && (input.purpose || scheduled))) &&
+          permission(c.key, s.rules, today(), scheduled) !== "off",
+      )
+    )
+      throw denied();
     if (active.size) throw new Refusal("Há uma solicitação em andamento. Aguarde a conclusão.", 409);
     if (store.used(projectId, today()) >= s.dailyLimit) throw new Refusal("Limite diário de pedidos atingido.", 429);
     store.start(row, key, fingerprint, today());
@@ -407,7 +472,9 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     if (!available() || !row || row.projectId !== id) throw new Refusal("Solicitação indisponível.", 404);
     return row;
   }
-  app.get("/api/agent/drafts/:id", async (req) => lookup(req, project.parse(req.query).projectId));
+  app.get("/api/agent/drafts/:id", async (req) =>
+    present(lookup(req, project.parse(req.query).projectId), d.owner(req)),
+  );
   const action = project.extend({ digest: label });
   for (const kind of ["cancel", "discard", "edit", "apply"] as const) {
     const handle = async (req: FastifyRequest) => {
@@ -426,12 +493,13 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
         row.changes = [];
         row.decisions = [];
         delete row.contractIds;
+        delete row.recipe;
         row.goal = "";
         row.updated = now();
         store.save(row);
         return row;
       }
-      if (row.status === "applied" && kind === "apply") return row;
+      if (row.status === "applied" && kind === "apply") return present(row);
       if (row.status !== "review") throw stale();
       const session = d.owner(req);
       if (kind === "edit") {
@@ -448,12 +516,15 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
           cursor = index + 1;
         }
         row.operations = body.operations;
-        return preview(row, session, false);
+        return present(await preview(row, session, false), session);
       }
       const check = () => guard(row, session);
       const stages = await prepareBatch(d, row, check().rules, check);
       check();
-      return checked(() => apply(row, stages, session, false, !!body.acknowledge));
+      return present(
+        checked(() => apply(row, stages, session, false, !!body.acknowledge)),
+        session,
+      );
     };
     app.post("/api/agent/drafts/:id/" + kind, handle);
     if (kind === "edit") app.patch("/api/agent/drafts/:id", handle);
@@ -467,7 +538,11 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
     if (
       !s.binding ||
       s.paused ||
-      !capabilities.some((c) => ["auto", "review"].includes(permission(c.key, rules, today(), true)))
+      !capabilities.some(
+        (c) =>
+          (unified() && c.calculation && permission(c.key, rules, today(), true) === "read") ||
+          ["auto", "review"].includes(permission(c.key, rules, today(), true)),
+      )
     )
       return [];
     const rows = [];
@@ -508,7 +583,7 @@ export function registerOperator(app: FastifyInstance, d: Deps) {
               projectId: p.id,
               version,
               revision: w.revision,
-              goal: "Confira este registro da obra e proponha somente ações comprovadas, respeitando as permissões agendadas.",
+              goal: "Consulte a fonte selecionada. Confira este registro da obra e proponha somente ações comprovadas, respeitando as permissões agendadas.",
               refs: [ref],
               key,
               consent: true,
