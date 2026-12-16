@@ -91,6 +91,12 @@ export const catalog: Record<string, Entity> = {
     ["project", "grant"],
     "Owner-only request. Unapplied reviews expire, applied receipts are retained with sensitive inputs stripped on backup.",
   ),
+  result: entity(
+    "src/operator/types.ts#ResultCard",
+    "request + result handle",
+    ["operator", "grant"],
+    "Temporary calculation tied to a project, revision and authorized inputs. Recheck access before reconstructing it. Never use the handle as write evidence.",
+  ),
   investigation: entity(
     "src/agent/contracts.ts#Run",
     "run id and fingerprint",

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { jobTimeZone } from "../../vendor/work-ledger/src/core/days.ts";
 import { cents, isoDate, label } from "../domain/common.ts";
 import type { Page } from "../domain/types.ts";
+import { calculationGrants } from "./calculationGrants.ts";
+import { permittedSections } from "./computationAccess.ts";
 
 const minute = z.iso.time({ precision: -1 });
 export const ruleSchema = z.strictObject({
@@ -31,6 +33,7 @@ export type Capability = {
   level: "read" | "review" | "auto" | "human" | "internal";
   command?: string;
   requires: string[];
+  calculation?: { operation: string; sections?: Record<string, string[]> };
   description?: string;
   quantityLabel?: string;
   filterLabel?: string;
@@ -463,6 +466,7 @@ for (const [key, name] of [
   capabilities.push({ page: "settings", key, label: name, level: "internal", requires: [], fields: [] });
 }
 
+capabilities.push(...calculationGrants);
 const registry = new Map(capabilities.map((c) => [c.key, c]));
 export function validateRule(key: string, input: unknown): Rule {
   const rule = ruleSchema.parse(input);
@@ -504,6 +508,9 @@ export function permission(key: string, rules: Rules, today: string, scheduled =
   }
   const cap = registry.get(key);
   if (!cap || cap.requires.some((k) => permission(k, rules, today, scheduled) !== "read")) return "off";
+  const sections = cap.calculation?.sections;
+  if (sections && !permittedSections(sections, (k) => permission(k, rules, today, scheduled) === "read").length)
+    return "off";
   return rule.mode;
 }
 

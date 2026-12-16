@@ -4,7 +4,9 @@ Generated with `npm run inventory`. Edit the [registry](../src/operator/registry
 
 ## Permission ceilings
 
-All optional grants start disabled. The table gives the highest permitted level for each capability. See the [conditions](operator-permissions.md) and [owner guide](operador.md). A blank command indicates a query, specialized handler or handoff. The model can only request typed lookups and proposals.
+All optional grants start disabled. The table gives the highest permitted level for each capability. See the [conditions](operator-permissions.md) and [owner guide](operador.md). A blank command indicates a query, specialized handler or handoff. The model can only request typed lookups, calculations and proposals.
+
+For calculations with named sections, enable at least one section. Each section requires all of its listed reads. Calculations are available only when the unified assistant is enabled.
 
 | Key | Screen | Action | Ceiling | Owner command | Required reads | Available settings |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -136,6 +138,24 @@ All optional grants start disabled. The table gives the highest permitted level 
 | `agent.collect` | settings | Coleta agendada | internal |  |  |  |
 | `agent.expire` | settings | Expiração de evidências | internal |  |  |  |
 | `agent.audit` | settings | Registro de decisões | internal |  |  |  |
+| `assistant.due.read` | assistant | Calcular prazos | read |  | tasks (`tasks.read`), bills (`bills.read`) | scheduled, expires, startTime, endTime |
+| `assistant.cashForecast.read` | assistant | Calcular fluxo de caixa | read |  | `finance.read` | scheduled, expires, startTime, endTime |
+| `assistant.financialPosition.read` | assistant | Calcular posição financeira | read |  | `finance.read` | scheduled, expires, startTime, endTime |
+| `assistant.advances.read` | assistant | Calcular capital adiantado | read |  | `finance.read` | expires, startTime, endTime |
+| `assistant.progress.read` | assistant | Calcular avanço físico | read |  | schedule (`schedule.read`), tasks (`tasks.read`) | scheduled, expires, startTime, endTime |
+| `assistant.materials.read` | assistant | Calcular materiais e recebimentos | read |  | materials (`materials.read`), orders (`orders.read`) | scheduled, expires, startTime, endTime |
+| `assistant.alerts.read` | assistant | Identificar pontos de atenção | read |  | orders (`orders.read`), issues (`issues.read`), warranties (`warranties.read`), followups (`followups.read`), schedule (`tasks.read` + `schedule.read`), finance (`finance.read` + `bills.read` + `budget.read` + `changes.read`), costs (`finance.read` + `workers.read` + `materials.read` + `orders.read`) | scheduled, expires, startTime, endTime |
+| `assistant.searchRecords.read` | assistant | Pesquisar registros autorizados | read |  | tasks (`tasks.read`), messages (`messages.read`), saldo (`saldo.read`), documents (`documents.read`), diary (`diary.read`), issues (`issues.read`), followups (`followups.read`), changes (`changes.read`), materials (`materials.read`), orders (`orders.read`), bills (`bills.read`), payments (`payments.read`), finance (`finance.read`) | scheduled, expires, startTime, endTime |
+| `assistant.draftPlan.read` | assistant | Preparar plano local | read |  |  | expires, startTime, endTime |
+| `assistant.estimatePlan.read` | assistant | Estimar plano local | read |  |  | expires, startTime, endTime |
+| `assistant.delayPreview.read` | assistant | Simular atraso de tarefa | read |  | `schedule.read`, `tasks.read` | expires, startTime, endTime |
+| `assistant.diaryPreview.read` | assistant | Preparar prévia do diário | read |  | `workers.read`, `materials.read`, `tasks.read`, `inbox.read` | expires, startTime, endTime |
+| `assistant.weeklyReport.read` | assistant | Resumir semana do cliente | read |  | `reports.read` | expires, startTime, endTime |
+| `assistant.scopePreview.read` | assistant | Comparar escopo de tarefas | read |  | `tasks.read` | expires, startTime, endTime |
+| `assistant.enquiryPreview.read` | assistant | Preparar pedido de orçamento | read |  |  | expires, startTime, endTime |
+| `assistant.similarProjects.read` | assistant | Pesquisar obras semelhantes | read |  | `portfolio.read` | expires, startTime, endTime |
+| `assistant.priceComparison.read` | assistant | Comparar preços entre obras | read |  | `portfolio.read`, `materials.read`, `orders.read`, `quotes.read`, `budget.read` | expires, startTime, endTime |
+| `assistant.scheduleBenchmark.read` | assistant | Comparar prazos entre obras | read |  | `portfolio.read`, `schedule.read`, `handover.read`, `budget.read` | expires, startTime, endTime |
 
 ## HTTP entry points
 

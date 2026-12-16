@@ -148,7 +148,6 @@ export function Followups({ project: p, today, send }: ModuleProps) {
 }
 
 export function DiaryDraft(props: ModuleProps) {
-  const [date, choose] = useState(props.today);
   const [open, show] = useState(false);
   return (
     <>
@@ -161,15 +160,19 @@ export function DiaryDraft(props: ModuleProps) {
           Preparar diário
         </button>
       </div>
-      {open && (
-        <Modal title="Preparar diário privado" close={() => show(false)}>
-          <Field label="Dia da obra">
-            <input type="date" required max={props.today} value={date} onChange={(e) => choose(e.target.value)} />
-          </Field>
-          {date && date <= props.today && <Draft key={date} {...props} date={date} close={() => show(false)} />}
-        </Modal>
-      )}
+      {open && <DiaryEditor {...props} initialDate={props.today} close={() => show(false)} />}
     </>
+  );
+}
+export function DiaryEditor(props: ModuleProps & { initialDate: string; close: () => void }) {
+  const [date, choose] = useState(props.initialDate);
+  return (
+    <Modal title="Preparar diário privado" close={props.close}>
+      <Field label="Dia da obra">
+        <input type="date" required max={props.today} value={date} onChange={(e) => choose(e.target.value)} />
+      </Field>
+      {date && date <= props.today && <Draft key={date} {...props} date={date} />}
+    </Modal>
   );
 }
 

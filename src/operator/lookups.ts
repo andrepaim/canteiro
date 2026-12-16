@@ -1,10 +1,11 @@
+import { cashForecast, progress, financialPosition as summary } from "../application/assistant/queries.ts";
 import { textFilter } from "../application/evidence.ts";
-import { isoDate } from "../domain/common.ts";
+import { brl, day, isoDate } from "../domain/common.ts";
 import type { Project, Workspace } from "../domain/types.ts";
-import { accounts, partyKey, summary } from "../finance/accounting.ts";
+import { accounts, partyKey } from "../finance/accounting.ts";
 import { quoteTotals } from "../finance/contracts.ts";
-import { forecast } from "../finance/insights.ts";
-import { conflicts, phases, progress } from "../planning/calendar.ts";
+import type { RecordSource } from "../intelligence/insights.ts";
+import { conflicts, phases } from "../planning/calendar.ts";
 import { inventory } from "../planning/resources.ts";
 import type { ContractDraft } from "./contractTypes.ts";
 import { permission, type Rules } from "./registry.ts";
@@ -110,6 +111,38 @@ export function lookups(scope: OperatorScope) {
     return h("party", key);
   }
   const originalParty = (value: string) => (/^R\d+$/.test(value) ? (names.get(resolve(value, "party")) ?? "") : value);
+  // Use only the evidence selected and authorized above. Search never calls
+  // page(), which would mark all candidates as seen for subsequent proposals.
+  function selectedSources(section: "messages" | "saldo" | "documents"): RecordSource[] {
+    if (!enabled(section + ".read")) throw Error(unavailable);
+    if (section === "documents")
+      return files.map((file) => ({
+        title: "Arquivo · " + day(file.day),
+        text: [label(file.name), file.intake?.category, label(file.intake?.description ?? "")]
+          .filter(Boolean)
+          .join(" · "),
+        page: "documents",
+      }));
+    const result: RecordSource[] = [];
+    for (const item of selected) {
+      if (item.origin === "Saldo") {
+        if (section !== "saldo" || item.suggestion.kind !== "payment") continue;
+        const { direction, amount, day: date } = item.suggestion;
+        result.push({
+          title: "Saldo · " + day(date),
+          text: (direction === "in" ? "Entrada " : "Saída ") + brl(amount),
+          page: "finance",
+        });
+      } else if (section === "messages") {
+        result.push({
+          title: item.origin + " · " + day(item.day),
+          text: clean(item.text).slice(0, 800),
+          page: "inbox",
+        });
+      }
+    }
+    return result;
+  }
   const dates = (s: string) =>
     Array.from(s.matchAll(/\b(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})\b/g), ([raw]) =>
       raw.includes("/") ? raw.split("/").reverse().join("-") : raw,
@@ -262,10 +295,13 @@ export function lookups(scope: OperatorScope) {
         due: t.due,
         worked: t.logs.reduce((sum, e) => sum + e.quantity, 0),
       })),
-    "finance.read": () => [
-      { ...summary(p), forecast30: forecast(p, today, 30) },
-      ...f.milestones.map((t) => ({ ...id("milestone", t.id), name: label(t.name), amount: t.amount, due: t.due })),
-    ],
+    "finance.read": () => {
+      const { incoming, outgoing } = cashForecast(p, today);
+      return [
+        { ...summary(p), forecast30: { incoming, outgoing } },
+        ...f.milestones.map((t) => ({ ...id("milestone", t.id), name: label(t.name), amount: t.amount, due: t.due })),
+      ];
+    },
     "bills.read": () =>
       accounts(p).map((t) => ({
         ...id("account", t.id),
@@ -440,5 +476,5 @@ export function lookups(scope: OperatorScope) {
     const next = offset + items.length;
     return { items, total: all.length, next: next < all.length ? next : undefined };
   }
-  return { keys: Object.keys(rows).filter(enabled), page, resolve, clean, party: originalParty };
+  return { keys: Object.keys(rows).filter(enabled), page, resolve, clean, selectedSources, party: originalParty };
 }

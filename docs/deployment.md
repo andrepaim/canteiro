@@ -30,6 +30,22 @@ O arquivo `canteiro.sqlite.connections.sqlite` em `CANTEIRO_DATA` guarda as opç
 
 Para [entrar com o ChatGPT](intelligence.md#entrar-com-o-chatgpt), use um navegador na própria máquina do servidor. Faça o login em modo local antes de habilitar o proxy e `CANTEIRO_ORIGIN`. Para renovar a autorização manualmente, desabilite o encaminhamento e execute em modo local com o mesmo diretório de dados. O Canteiro renova sessões autorizadas automaticamente quando necessário.
 
+## Assistente unificado
+
+A tela unificada é opcional. A variável `CANTEIRO_UNIFIED_ASSISTANT` é lida pelo servidor ao iniciar. Deixe-a ausente ou use `0` para manter a interface anterior. Para testar a nova tela sem credenciais, execute `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo` após a compilação. A demonstração continua sem acesso a provedores externos.
+
+Em uma instalação privada, faça uma [cópia de segurança](#backup-e-recuperação) e teste a restauração antes da atualização. Instale as dependências, compile a interface, pare o serviço e escolha a configuração. Mantenha o mesmo diretório de dados, as credenciais e a origem da instalação. Execute apenas uma instância por banco.
+
+| Configuração | Resultado |
+| --- | --- |
+| `CANTEIRO_UNIFIED_ASSISTANT=1 npm start` | Nova tela com perguntas e planos locais. Se o ambiente não habilitar o agente, o Pi fica desligado. |
+| `CANTEIRO_UNIFIED_ASSISTANT=1 CANTEIRO_AGENT=1 npm start` | Nova tela com acesso aos pedidos manuais do agente, conforme a conta e as permissões por obra. |
+| Adicionar `CANTEIRO_AGENT_SCHEDULED=1` à configuração anterior | Libera a opção de [uso após coletas](automation.md#cálculos-do-operador-após-a-coleta). Ainda é preciso configurar a rotina e as permissões de agendamento. |
+
+Recarregue a página após reiniciar. Teste o [modo local](intelligence.md#assistente-unificado) e confira os resultados com os registros de uma semana encerrada. Só depois habilite um cálculo em uma obra, com consentimento e limite de uso. Compare o escopo e os valores dos dois modos antes de ampliar as permissões. A análise convencional com a OpenAI continua com controles próprios.
+
+**Para voltar à interface anterior**, pause novas execuções, confira as pendências e reinicie com `CANTEIRO_UNIFIED_ASSISTANT=0`, mantendo as demais variáveis do serviço. Recarregue a página. As permissões dos novos cálculos são revogadas. Permissões anteriores do operador e lançamentos confirmados são preservados. Se reativar a tela, autorize novamente os cálculos necessários. Desligar também `CANTEIRO_AGENT` tem efeito mais amplo, descrito abaixo.
+
 ## Agente opcional
 
 Para importar contratos sem o agente, instale os [leitores de PDF](extraction.md). Para fazer pedidos pelo Pi, consulte [Operador da obra e contratos](operador.md). As permissões por ação são independentes das quatro investigações. O modo de teste vem ligado em cada obra. Ao parar o uso do agente em uma obra, pause também o operador em **Integrações → Permissões por ação**.

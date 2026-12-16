@@ -123,13 +123,12 @@ Reclassification is explicit and unique. Distinguish reminder dates and close an
 
 <a id="edge-inspect"></a>
 
-### Consult project records
+### Request a conventional provider answer or draft plan
 
 `inspect` · selection → preview · manual · initiated by owner · authorized by owner
 
 - Entry · [src/intelligence/routes.ts](../../src/intelligence/routes.ts) · `POST /api/ai/model`
-- Capabilities · `assistant.read`
-- Conditions · Local answers require no provider. A remote request needs consent and project-scoped input.
+- Conditions · The configured provider requires consent and project-scoped input independent of any operator grant.
 - Outcome · Display an answer or draft plan without applying it.
 - Failure or recovery · Reject unknown attachments, malformed responses and unconfirmed requests.
 - Effects · read, temporary, external

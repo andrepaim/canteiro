@@ -170,10 +170,14 @@ export function similarProjects(w: Workspace, client: string, address: string, n
 
 export function comparison(p: Project, ws: Workspace, omit: string[] = []) {
   const history = historical({ ...ws, projects: ws.projects.filter((x) => x.id !== p.id && !omit.includes(x.id)) });
+  return { items: compareMaterials(p, history.prices), history };
+}
+
+export function compareMaterials(p: Project, prices: ReturnType<typeof historical>["prices"]) {
   const lines = baseline(p)?.lines ?? p.finance.lines;
-  const items = p.planning.materials.map((m) => {
+  return p.planning.materials.map((m) => {
     const line = lines.find((l) => l.costId === m.id);
-    const ref = history.prices.find(
+    const ref = prices.find(
       (r) => normalized(r.name) === normalized(m.name) && normalized(r.unit) === normalized(m.unit),
     );
     const offers = m.quotes
@@ -204,7 +208,6 @@ export function comparison(p: Project, ws: Workspace, omit: string[] = []) {
     }
     return { m, ref, line, offers, price, source, delta, mismatch };
   });
-  return { items, history };
 }
 
 export function localScope(p: Project, text: string) {

@@ -1,6 +1,37 @@
+import type { Page } from "../domain/types.ts";
+import type { Draft as PlanDraft } from "../inbox/schema.ts";
 import type { Operation, Rules } from "./registry.ts";
 export type Decision = { decision: "deny" | "review" | "auto"; reason: string; amount: number };
+export type Purpose = "question" | "action";
+export type ResultCard = {
+  id: string;
+  operation: string;
+  title: string;
+  page: Page;
+  lines: string[];
+  pages?: Page[];
+  asOf: string;
+  partial: boolean;
+  more: boolean;
+  plan?: PlanDraft;
+  description?: string;
+  markup?: number;
+  delay?: { taskId: string; end: string };
+  diaryDate?: string;
+};
+export type Recipe = {
+  schema: 1;
+  day: string;
+  scope: string;
+  calls: ({ lookup: string; offset: number } | { input: Record<string, unknown>; id: string })[];
+  selected: string[];
+};
 export type Draft = {
+  requestKey?: string;
+  purpose?: Purpose;
+  cards?: ResultCard[];
+  staleCards?: boolean;
+  recipe?: Recipe;
   id: string;
   projectId: string;
   created: string;
@@ -23,6 +54,7 @@ export type Draft = {
   contractIds?: string[];
 };
 export type OperatorView = {
+  unified?: boolean;
   available: boolean;
   configured: boolean;
   scheduledAvailable: boolean;

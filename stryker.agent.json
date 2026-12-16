@@ -2,6 +2,7 @@
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "testFiles": [
+    "tests/assistant-access.test.ts",
     "tests/agent-policy.test.ts",
     "tests/operator-authorization.test.ts"
   ],
@@ -13,6 +14,7 @@
     "break": 100
   },
   "mutate": [
+    "src/operator/computationAccess.ts",
     "src/agent/schedule.ts",
     "src/operator/authorization.ts"
   ],

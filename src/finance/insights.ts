@@ -85,23 +85,28 @@ export function alerts(p: Project, _workspace: Workspace, today: string) {
   return list;
 }
 
+// The operator may compare project dates without permission to read the ledger.
+export function projectTiming(p: Project) {
+  const original = baseline(p)?.header ?? p;
+  const end = p.site.handoverDay || p.end;
+  return {
+    start: p.start,
+    end,
+    duration: distance(p.start, end) + 1,
+    planned: distance(original.start, original.end) + 1,
+  };
+}
+
 export function historical(ws: Workspace) {
   const finished = ws.projects.filter((p) => p.status === "Entregue");
   const projects = finished.map((p) => {
     const { price, actual, estimated } = summary(p);
-    const original = baseline(p)?.header ?? p;
-    return {
-      id: p.id,
-      name: p.name,
-      price,
-      actual,
-      estimated,
-      start: p.start,
-      end: p.site.handoverDay || p.end,
-      duration: distance(p.start, p.site.handoverDay || p.end) + 1,
-      planned: distance(original.start, original.end) + 1,
-    };
+    return { id: p.id, name: p.name, price, actual, estimated, ...projectTiming(p) };
   });
+  return { projects, prices: historicalPrices(finished) };
+}
+
+export function historicalPrices(finished: Project[]) {
   type PricePoint = { id: string; name: string; day: string; price: number };
   const types = new Map<string, { name: string; unit: string; points: PricePoint[] }>();
   for (const p of finished) {
@@ -136,7 +141,7 @@ export function historical(ws: Workspace) {
       types.set(key, item);
     }
   }
-  const prices = [...types.values()].map(({ name, unit, points }) => {
+  return [...types.values()].map(({ name, unit, points }) => {
     const values = points.map((point) => point.price).sort((a, b) => a - b);
     const sample = values.length;
     const median = Math.round((values[Math.floor((sample - 1) / 2)] + values[Math.floor(sample / 2)]) / 2);
@@ -151,7 +156,6 @@ export function historical(ws: Workspace) {
       max: values[sample - 1],
     };
   });
-  return { projects, prices };
 }
 
 // Compare one specific proposed version to the currently approved scope.

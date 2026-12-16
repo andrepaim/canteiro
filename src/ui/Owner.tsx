@@ -187,6 +187,23 @@ export function Owner({
       trigger?.focus({ preventScroll: true });
     };
   }, [drawer]);
+  // This in-memory thread spans navigation within one job. Never retain it
+  // on project switches, logout or reload, or use it as model context.
+  const [thread, setThread] = useState<{ projectId?: string; questions: string[] }>({
+    projectId: p?.id,
+    questions: [],
+  });
+  useEffect(() => setThread({ projectId: p?.id, questions: [] }), [p?.id]);
+  function remember(text: string) {
+    setThread((current) =>
+      current.projectId !== p?.id
+        ? current
+        : {
+            projectId: p?.id,
+            questions: [text, ...current.questions.filter((q) => q !== text)].slice(0, 5),
+          },
+    );
+  }
   const count = p ? pending(p) : 0;
   useEffect(() => {
     document.title = [menu[page][0], p?.name, "Canteiro"].filter(Boolean).join(" · ");
@@ -298,7 +315,16 @@ export function Owner({
     if (page === "summary") return <Dashboard {...props} edit={() => editing(p.id)} />;
     if (["team", "materials", "plan", "schedule"].includes(page)) return <Plan {...props} />;
     if (["budget", "changes", "finance", "history"].includes(page)) return <Finance {...props} />;
-    if (["assistant", "inbox"].includes(page)) return <Intelligence {...props} refresh={refresh} />;
+    if (["assistant", "inbox"].includes(page))
+      return (
+        <Intelligence
+          {...props}
+          refresh={refresh}
+          demo={demo}
+          remember={remember}
+          questions={thread.projectId === p?.id ? thread.questions : []}
+        />
+      );
     return <Site {...props} state={state} upload={upload} refresh={refresh} />;
   }
   return (
@@ -389,7 +415,7 @@ export function Owner({
           <Suspense fallback={<p>Abrindo…</p>}>
             {p && <Related {...props} />}
             {content()}
-            {p && !demo && ["connections", "assistant", "inbox", "history"].includes(page) && (
+            {p && !demo && ["connections", "inbox", "history"].includes(page) && (
               <Operator {...props} refresh={refresh} />
             )}
             {[

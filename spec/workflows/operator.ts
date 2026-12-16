@@ -47,7 +47,7 @@ const policyChecks: Record<string, Evidence> = Object.fromEntries(
 );
 const proofs = Object.keys(policyChecks);
 
-const operator: Workflow = {
+export const operator: Workflow = {
   id: "operator",
   title: "Scoped operator requests and approval",
   entities: ["operator", "grant", "evidence", "project"],
@@ -134,7 +134,8 @@ const operator: Workflow = {
       capabilities: ["assistant.read", "history.read"],
       routes: ["GET /api/agent/drafts/:id"],
       handler: "src/operator/model.ts",
-      guard: "Allow each consultation only under its own read grant and restrict output to the selected project.",
+      guard:
+        "Check each read and the selected scope. The assistant.read lookup covers brief metadata only. Calculations require their own grants.",
       outcome: "Return the answer or a review link. Never infer a write from text.",
       failure: "Reject unknown handles or tools and exclude private evidence from history.",
       effects: ["read", "private"],
@@ -380,7 +381,7 @@ const operator: Workflow = {
 };
 
 const active = ["queued", "running", "ready", "needs_review"];
-const investigation: Workflow = {
+export const investigation: Workflow = {
   id: "investigations",
   title: "Original Pi investigations and inbox handoff",
   entities: ["investigation", "project", "evidence", "inbox"],
@@ -686,7 +687,7 @@ const investigation: Workflow = {
   },
 };
 
-const intake: Workflow = {
+export const intake: Workflow = {
   id: "assistant-inbox",
   title: "Owner assistant, attachments and inbox decisions",
   entities: ["inbox", "evidence", "project", "file"],
@@ -731,11 +732,11 @@ const intake: Workflow = {
       id: "inspect",
       from: "selection",
       to: "preview",
-      event: "Consult project records",
-      capabilities: ["assistant.read"],
+      event: "Request a conventional provider answer or draft plan",
+      capabilities: [],
       routes: ["POST /api/ai/model"],
       handler: "src/intelligence/routes.ts",
-      guard: "Local answers require no provider. A remote request needs consent and project-scoped input.",
+      guard: "The configured provider requires consent and project-scoped input independent of any operator grant.",
       outcome: "Display an answer or draft plan without applying it.",
       failure: "Reject unknown attachments, malformed responses and unconfirmed requests.",
       effects: ["read", "temporary", "external"],

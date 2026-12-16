@@ -6,6 +6,12 @@ An owner can let Canteiro record a delivery, require approval for linking that s
 
 The matrix specifies the policy targets. The [generated registry](operator-registry.md) lists the controls exposed for each action. Some checks, including evidence uniqueness, supported file types and the requirement to review changes visible on a live client link, are enforced by the application. Select pages and extraction method in the contract wizard. The operator prepares private drafts from the selected PDF and can direct the owner to review a pending import.
 
+## Assistant calculations
+
+With the [unified screen](deployment.md#assistente-unificado) enabled, each of the 18 `assistant.<operation>.read` grants controls one Pi calculation. All start disabled. The existing `assistant.read` only exposes its previous information. It cannot authorize calculations. Granting a calculation does not grant its underlying records.
+
+For example, enable `assistant.due.read` and `tasks.read` for deadlines on tasks. Add `bills.read` to include accounts. The [registry](operator-registry.md) lists each section and its prerequisites. A scheduled run needs scheduled permission on each contributing read, including the source. Owner calculations in the browser remain available independently.
+
 ## What the owner sees
 
 Open **Integrações → Permissões por ação**. Keep the project name visible. Group rows by the 18 owner screens, support search and filters for effective mode, pending reviews and recently used permissions. Show the same operation once even when several screens use it. Link contextual shortcuts back to that row.

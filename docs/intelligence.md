@@ -1,6 +1,6 @@
 # Assistente e caixa de entrada
 
-O responsável pela empresa escolhe a obra, avalia sugestões e confirma cada ação. O acesso do cliente não inclui essas telas. A demonstração funciona com dados inventados e bloqueia os conectores e a OpenAI, mesmo se o servidor tiver credenciais configuradas.
+O responsável escolhe a obra, avalia as sugestões e decide quais ações podem ocorrer automaticamente. O acesso do cliente não inclui essas telas. A demonstração funciona com dados inventados e bloqueia os conectores e a OpenAI, mesmo se o servidor tiver credenciais configuradas.
 
 ## Primeiro teste
 
@@ -12,6 +12,22 @@ O responsável pela empresa escolhe a obra, avalia sugestões e confirma cada a�
 6. Em **Assistente → Perguntar**, consulte “Quanto falta gastar e receber?”, “O que vence até sexta?” ou “Quanto a empresa adiantou?”. Abra os registros de origem para conferir o cálculo.
 
 A confirmação de um exemplo também grava alterações quando feita em uma instalação normal. Use a demonstração para ensaiar. Seus dados desaparecem ao encerrar o servidor de demonstração.
+
+## Assistente unificado
+
+Para experimentar a nova tela com dados fictícios, encerre a demonstração e execute `CANTEIRO_UNIFIED_ASSISTANT=1 npm run demo`. Em uma instalação privada, siga as [instruções de ativação](deployment.md#assistente-unificado). A opção **Usar IA** depende da liberação do agente no servidor privado. A demonstração fica no modo local.
+
+| Quero… | Onde começar |
+| --- | --- |
+| Ver o que vence até sexta | **Assistente → Perguntar → Local**. Use o atalho ou digite a pergunta. Confira a data em **Cálculo local** e abra **Consultar registros**. |
+| Gerar um plano sem enviar a descrição | **Criar plano**. Deixe a geração externa desmarcada e revise as premissas e os valores antes de aplicar. |
+| Comparar prazos e previsão de caixa com o Pi | **Continuar com IA → Só consultar**. Confira as permissões, ajuste a pergunta e autorize o envio. |
+| Pedir uma mudança ao operador | **Usar IA → Preparar alterações**. Confira se o modo de teste está ativo e quais ações já podem ocorrer automaticamente. |
+| Investigar uma mensagem ou um PIX | Abra a [investigação](automation.md#agente-da-obra) no Assistente ou na caixa de entrada. Importar uma conclusão cria uma pendência para revisão. |
+
+As perguntas locais funcionam sem modelo, inclusive quando a conta está indisponível. Uma pergunta sem correspondência fica no computador até você decidir enviá-la. A pesquisa local nas fontes, a consulta a trechos com a OpenAI e o [pedido ao operador](operador.md#consultar-pelo-assistente-unificado) são escolhas separadas.
+
+**Últimas perguntas nesta aba** guarda até cinco perguntas recentes da obra em memória. Escolher uma delas permite editar o texto. Para continuar com IA, inclua na pergunta o que deve ser comparado, selecione novamente as evidências e autorize o pedido. O Assistente volta ao modo local após o envio. As respostas e as fontes da conversa anterior não seguem automaticamente para o modelo. O histórico de pedidos do operador fica separado dessa lista temporária.
 
 ## Estimativas e respostas locais
 
@@ -112,7 +128,7 @@ Para extrato isolado ou exemplos, em **Analisar seleção com OpenAI**, escolha 
 | Transcrever localmente | Nenhum dado enviado à OpenAI durante a transcrição. |
 | Transcrever áudio na nuvem (apenas API anterior) | Gravação escolhida. Na análise de campo, a transcrição também segue para interpretação. |
 
-O servidor aceita anexos de até 12 MB. O processamento de texto, imagens e PDF usa a Responses API com `store: false`, sem ferramentas e com validação local da resposta. O plano ChatGPT usa respostas em fluxo e exige confirmação de conclusão. Respostas incompletas ou fora do formato previsto são descartadas. Revise o conteúdo mesmo se o formato for válido. A opção local continua disponível em caso de falha externa.
+O servidor aceita anexos de até 12 MB. Nas análises convencionais descritas na tabela, o processamento de texto, imagens e PDF usa a Responses API com `store: false`, sem ferramentas e com validação local da resposta. O plano ChatGPT usa respostas em fluxo e exige confirmação de conclusão. Respostas incompletas ou fora do formato previsto são descartadas. Revise o conteúdo mesmo se o formato for válido. A opção local continua disponível em caso de falha externa.
 
 Consulte os guias da OpenAI para [saídas estruturadas](https://developers.openai.com/api/docs/guides/structured-outputs), [arquivos](https://developers.openai.com/api/docs/guides/file-inputs), [imagens](https://developers.openai.com/api/docs/guides/images-vision) e [transcrição](https://developers.openai.com/api/docs/guides/speech-to-text).
 

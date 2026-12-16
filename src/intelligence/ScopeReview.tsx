@@ -12,16 +12,16 @@ export function ScopeReview(props: ModuleProps) {
   return (
     <details className="card" onToggle={(e) => expand(e.currentTarget.open)}>
       <summary>Comparar pedido com o plano</summary>
-      {open && <Review {...props} />}
+      {open && <ScopeEditor {...props} />}
     </details>
   );
 }
 
-function Review({ project: p, workspace, today, send }: ModuleProps) {
-  const [text, set] = useState(""),
+export function ScopeEditor({ project: p, workspace, today, send, initial = "" }: ModuleProps & { initial?: string }) {
+  const [text, set] = useState(initial),
     [consent, allow] = useState(false),
     [model, enable] = useState(false);
-  const [result, show] = useState<Scope>(),
+  const [result, show] = useState<Scope | undefined>(() => (initial ? localScope(p, initial) : undefined)),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   const [selected, select] = useState<number>();

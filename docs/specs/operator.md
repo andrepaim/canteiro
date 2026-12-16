@@ -149,7 +149,7 @@ Every automatic action must pass evidence, limits, grant and trigger checks. A s
 
 - Entry · [src/operator/model.ts](../../src/operator/model.ts) · `GET /api/agent/drafts/:id`
 - Capabilities · `assistant.read`, `history.read`
-- Conditions · Allow each consultation only under its own read grant and restrict output to the selected project.
+- Conditions · Check each read and the selected scope. The assistant.read lookup covers brief metadata only. Calculations require their own grants.
 - Outcome · Return the answer or a review link. Never infer a write from text.
 - Failure or recovery · Reject unknown handles or tools and exclude private evidence from history.
 - Effects · read, private

@@ -37,6 +37,11 @@
   margin-top: 2px;
   flex: none;
 }
+.assistant-recent .text-link {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .intelligence .ai-result {
   border-top: 3px solid var(--green);
   scroll-margin-bottom: 90px;

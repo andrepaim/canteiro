@@ -1,5 +1,5 @@
 import { RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { brl, day, money } from "../domain/common.ts";
 import type { ModuleProps, Project } from "../domain/types.ts";
 import { explain } from "../intelligence/fields.tsx";
@@ -8,9 +8,18 @@ import { Badge, Field, Modal } from "../ui/common.tsx";
 import { stamp } from "../ui/Investigation.tsx";
 import { actionName, groups, lookup, type PanelProps, Permissions, reasons } from "./OperatorPermissions.tsx";
 import { effectiveRules, type Operation, permission } from "./registry.ts";
-import type { Draft, OperatorView } from "./types.ts";
+import type { Draft, OperatorView, Purpose, ResultCard } from "./types.ts";
 import "./operator.css";
 
+export type Composer = {
+  active: boolean;
+  turn: number;
+  question: string;
+  edit: (text: string) => void;
+  resume: (text: string) => void;
+  submitted: (text: string) => void;
+  review: (draftId: string, card: ResultCard) => void;
+};
 type Props = ModuleProps & { refresh: () => Promise<void> };
 const status: Record<Draft["status"], string> = {
   running: "Analisando…",
@@ -21,6 +30,15 @@ const status: Record<Draft["status"], string> = {
   failed: "Falha",
   stale: "Desatualizado",
   cancelled: "Cancelado",
+};
+const editors: Record<string, string> = {
+  draftPlan: "Revisar plano",
+  estimatePlan: "Revisar plano",
+  delayPreview: "Revisar atraso",
+  diaryPreview: "Preparar diário privado",
+  weeklyReport: "Revisar mensagem semanal",
+  scopePreview: "Revisar escopo",
+  enquiryPreview: "Revisar orçamento",
 };
 const labels: Record<string, string> = {
   name: "Nome",
@@ -202,10 +220,11 @@ function Result({
   workspace,
   refresh,
   continueWith,
+  composer,
   project,
   go,
   reload,
-}: PanelProps & { draft: Draft; refresh: Props["refresh"]; continueWith?: (d: Draft) => void }) {
+}: PanelProps & { draft: Draft; refresh: Props["refresh"]; continueWith?: (d: Draft) => void; composer?: Composer }) {
   const [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [editing, edit] = useState(false),
@@ -229,6 +248,7 @@ function Result({
       wait(false);
     }
   }
+  const staleCards = draft.staleCards || (!!draft.cards?.length && workspace.revision !== draft.revision);
   const active = draft.status === "review";
   const stale = active && workspace.revision !== draft.revision;
   return (
@@ -243,7 +263,41 @@ function Result({
       {stale && (
         <p className="inline-error">A obra mudou. Descarte a proposta e refaça o pedido com os dados atuais.</p>
       )}
-      {draft.answer && <p className="op-text">{draft.answer}</p>}
+      {staleCards ? (
+        <p role="status">Cálculo desatualizado. Confira as permissões e refaça a consulta.</p>
+      ) : (
+        draft.cards?.map((card) => (
+          <section className="op-effect stack" key={card.id}>
+            <div className="row">
+              <Badge tone="good">Cálculo conferido</Badge>
+              <small>
+                {day(card.asOf)} · {project.name}
+              </small>
+            </div>
+            <h4>{card.title}</h4>
+            {card.partial && <small>Escopo parcial · somente dados autorizados.</small>}
+            <ul>
+              {card.lines.map((line, i) => (
+                <li key={card.id + "-" + String(i)}>{line}</li>
+              ))}
+            </ul>
+            {card.more && <small>Resultado limitado. Abra os registros para conferir todos os itens.</small>}
+            <div className="actions">
+              {editors[card.operation] && composer && (
+                <button type="button" className="btn primary" onClick={() => composer.review(draft.id, card)}>
+                  {editors[card.operation]}
+                </button>
+              )}
+              {Array.from(new Set(card.pages?.length ? card.pages : [card.page])).map((page) => (
+                <button type="button" className="btn small" key={page} onClick={() => go(page)}>
+                  Abrir {groups[page]}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))
+      )}
+      {draft.answer && !staleCards && <p className="op-text">{draft.answer}</p>}
       {draft.error && <p className="inline-error">{draft.error}</p>}
       {draft.operations.map((op, i) => {
         const cap = lookup(op.key),
@@ -333,7 +387,7 @@ function Result({
         )}
         {continueWith && draft.status !== "running" && draft.goal && (
           <button className="btn small" disabled={busy} onClick={() => continueWith(draft)}>
-            Retomar no novo pedido
+            {staleCards ? "Recalcular" : "Retomar no novo pedido"}
           </button>
         )}
       </div>
@@ -355,10 +409,15 @@ function Result({
   );
 }
 
-function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
+function Requests(props: PanelProps & Pick<Props, "refresh" | "page"> & { composer?: Composer }) {
   const { project, view, go, reload, today, workspace, page, activeRules } = props;
-  const [goal, set] = useState(""),
-    [refs, select] = useState<string[]>([]),
+  const { composer } = props;
+  const [previous, setPrevious] = useState("");
+  const [purpose, changePurpose] = useState<Purpose>("question");
+  const input = composer?.question ?? previous;
+  const set = composer?.edit ?? setPrevious;
+
+  const [refs, select] = useState<string[]>([]),
     [consent, allow] = useState(false);
   const [error, fail] = useState(""),
     [busy, wait] = useState(false);
@@ -371,24 +430,60 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
   const grants = Object.keys(view.rules).filter((key) => permission(key, activeRules, today) !== "off");
   const paused =
     workspace.defaults?.paused || view.paused || !view.configured || view.used >= view.dailyLimit || !grants.length;
+  // A transport error does not establish whether the server started a paid run.
+  // Reconcile by key and only reuse that key on an explicit retry.
+  const pending = useRef<{ signature: string; key: string } | undefined>(undefined);
+  // A slow acknowledgement must not clear a newer question or a local
+  // input entered while the request was in flight.
+  const current = useRef(true);
+  useEffect(() => {
+    current.current = true;
+    return () => {
+      current.current = false;
+    };
+  }, []);
+  const goal = input.trim();
+  const signature = JSON.stringify([goal, refs, purpose, workspace.revision, view.version]);
   async function submit() {
+    if (!goal || !consent || busy || paused || running) return;
     wait(true);
     fail("");
+    const key = pending.current?.signature === signature ? pending.current.key : crypto.randomUUID();
+    function done() {
+      pending.current = undefined;
+      if (current.current) {
+        if (composer) composer.submitted(goal);
+        else set("");
+        select([]);
+      }
+      reload();
+    }
     try {
+      pending.current = { signature, key };
       await request<Draft>("agent/requests", {
         projectId: project.id,
         revision: workspace.revision,
         version: view.version,
-        key: crypto.randomUUID(),
+        key,
+        ...(composer ? { purpose } : {}),
         goal,
         refs,
         consent,
       });
-      set("");
-      select([]);
-      reload();
+      done();
     } catch (e) {
-      fail(explain(e));
+      if (composer && (!(e instanceof HttpError) || e.status >= 500)) {
+        const latest = await request<OperatorView>(
+          `agent/permissions?projectId=${encodeURIComponent(project.id)}`,
+        ).catch(() => undefined);
+        if (latest?.drafts.some((d) => d.requestKey === key)) return done();
+        fail("Envio sem confirmação. Confira o histórico antes de tentar novamente. Nenhum reenvio automático.");
+        reload();
+      } else {
+        pending.current = undefined;
+        fail(explain(e));
+        if (e instanceof HttpError && e.status === 409) reload();
+      }
     } finally {
       wait(false);
       allow(false);
@@ -397,6 +492,13 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
   const assistant = page === "assistant";
   const drafts = view.drafts.filter((d) => page !== "inbox" || d.status === "review" || d.status === "running");
   function resume(d: Draft) {
+    if (composer) {
+      select([]);
+      allow(false);
+      changePurpose("question");
+      composer.resume(d.goal);
+      return;
+    }
     set([d.goal, d.answer, ""].join("\n\n").slice(0, 4000));
     select(d.refs.filter((ref) => source.has(ref)));
     allow(false);
@@ -404,7 +506,7 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
   }
   return (
     <div className="stack">
-      {assistant && (
+      {assistant && (!composer || composer.active) && (
         <form
           className="stack"
           onSubmit={(e) => {
@@ -436,7 +538,31 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
               <small>{grants.map(actionName).join(" · ")}</small>
             </details>
           )}
-          {view.shadow ? (
+          {composer && (
+            <fieldset className="op-fields stack">
+              <legend>O que a IA pode fazer neste pedido?</legend>
+              <div className="actions">
+                {(["question", "action"] as const).map((value) => (
+                  <label className="op-option" key={value}>
+                    <input
+                      type="radio"
+                      name="purpose"
+                      checked={purpose === value}
+                      disabled={busy}
+                      onChange={() => {
+                        changePurpose(value);
+                        allow(false);
+                      }}
+                    />
+                    {value === "question" ? "Só consultar" : "Preparar alterações"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {composer && purpose === "question" ? (
+            <small>Somente consultas e prévias. Nenhum lançamento será feito.</small>
+          ) : view.shadow ? (
             <small>Modo de teste ativo. Você revisa todas as alterações.</small>
           ) : (
             <small>Ações automáticas autorizadas podem ser aplicadas diretamente.</small>
@@ -447,8 +573,12 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
               required
               maxLength={4000}
               disabled={busy || paused}
-              placeholder="Ex. Registre no diário de hoje que terminamos a pintura da sala."
-              value={goal}
+              placeholder={
+                composer && purpose === "question"
+                  ? "Ex. O que vence até sexta?"
+                  : "Ex. Registre no diário de hoje que terminamos a pintura da sala."
+              }
+              value={input}
               onChange={(e) => {
                 set(e.target.value);
                 allow(false);
@@ -487,6 +617,13 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
               </div>
             </details>
           )}
+          {composer && refs.length > 0 && (
+            <ul>
+              {refs.map((ref) => (
+                <li key={ref}>{source.get(ref)?.label}</li>
+              ))}
+            </ul>
+          )}
           <label className="op-option">
             <input
               type="checkbox"
@@ -512,9 +649,17 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
         </p>
       )}
       {!drafts.length && <small>Nenhum pedido {page === "inbox" ? "aguardando revisão" : "registrado"}.</small>}
-      {drafts.map((d) => (
-        <Result key={d.id + d.digest + d.status} {...props} draft={d} continueWith={assistant ? resume : undefined} />
-      ))}
+      <div className="stack" aria-live="polite">
+        {drafts.map((d) => (
+          <Result
+            key={d.id + d.digest + d.status}
+            {...props}
+            draft={d}
+            composer={composer}
+            continueWith={assistant ? resume : undefined}
+          />
+        ))}
+      </div>
       {page === "history" &&
         view.activity.map((a) => (
           <p key={a.created + a.key + a.reason}>
@@ -525,8 +670,8 @@ function Requests(props: PanelProps & Pick<Props, "refresh" | "page">) {
   );
 }
 
-export function Operator(props: Props) {
-  const { project, page, workspace, refresh } = props;
+export function useOperator(props: Props, enabled = true) {
+  const { project, workspace, refresh, today } = props;
   const [view, update] = useState<OperatorView>(),
     [revision, bump] = useState(0),
     [error, fail] = useState("");
@@ -541,15 +686,20 @@ export function Operator(props: Props) {
       window.clearTimeout(timer);
       timer = window.setTimeout(sync, 60_000 - (instant % 60_000));
     }
+    function resume() {
+      sync();
+      if (!document.hidden && view?.unified) bump((v) => v + 1);
+    }
     sync();
-    document.addEventListener("visibilitychange", sync);
+    document.addEventListener("visibilitychange", resume);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", sync);
+      document.removeEventListener("visibilitychange", resume);
     };
-  }, [view?.available]);
+  }, [view?.available, view?.unified]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-fetch when the workspace or local actions change.
   useEffect(() => {
+    if (!enabled) return;
     let closed = false,
       timer: number;
     async function load() {
@@ -570,8 +720,22 @@ export function Operator(props: Props) {
       closed = true;
       window.clearTimeout(timer);
     };
-  }, [project.id, workspace.revision, revision]);
+  }, [project.id, workspace.revision, revision, enabled, today]);
+  return { view, update, now, error, reload };
+}
+export function Operator(props: Props) {
+  const state = useOperator(props);
+  return <OperatorPanel {...props} state={state} />;
+}
+export function OperatorPanel({
+  state,
+  composer,
+  ...props
+}: Props & { state: ReturnType<typeof useOperator>; composer?: Composer }) {
+  const { view, update, now, error, reload } = state;
+  const { project, page } = props;
   if (!view?.available && !error) return null;
+  if (composer && !composer.active && !view?.drafts.length && !error) return null;
   const activeRules = effectiveRules(view?.rules ?? {}, now);
   const settings = page === "connections";
   const count = view?.drafts.filter((d) => d.status === "review").length ?? 0;
@@ -581,9 +745,13 @@ export function Operator(props: Props) {
       ? "Histórico do operador"
       : page === "inbox"
         ? "Pedidos para revisar"
-        : "Operador da obra";
+        : composer
+          ? composer.active
+            ? "Com IA"
+            : "Pedidos com IA"
+          : "Operador da obra";
   return (
-    <details className="card op" open={page === "assistant" || (page === "inbox" && count > 0)}>
+    <details key={composer?.turn} className="card op" open={page === "assistant" || (page === "inbox" && count > 0)}>
       <summary>
         {settings ? <ShieldCheck size={18} /> : <Sparkles size={18} />} {title} · {project.name}
         {count > 0 && <Badge tone="warn">{count} para revisar</Badge>}
@@ -616,7 +784,12 @@ export function Operator(props: Props) {
             <Permissions {...props} activeRules={activeRules} view={view} reload={reload} update={update} />
           ) : (
             <Requests
-              key={view.version}
+              key={
+                composer
+                  ? `${view.version}:${props.workspace.revision}:${composer.active}:${composer.turn}`
+                  : view.version
+              }
+              composer={composer}
               {...props}
               activeRules={activeRules}
               view={view}
