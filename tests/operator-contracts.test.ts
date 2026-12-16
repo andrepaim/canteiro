@@ -134,6 +134,8 @@ it("stages privately, preserves overlapping contract phases and retries, then se
   expect(quoteTotals(p.finance.lines)).toMatchObject({ price: 8000000, costUnknown: true });
   expect(summary(p)).toMatchObject({ price: 0, costUnknown: true, receivable: 0 });
   expect(p.finance.proposals).toHaveLength(0);
+  expect(p.finance.payments).toHaveLength(0);
+  expect(applied.receipt?.accepted).toBeUndefined();
   expect(portal(p, w.business).files).toHaveLength(0);
   const input = {
     revision: 1,
@@ -172,16 +174,21 @@ it("blocks one-cent mismatch, allows schedule only, later links price lines with
   draft.data.total = 8000001;
   const bad = await preview(draft);
   expect(bad.preview?.errors[0]).toMatch(/0,01/);
+  expect((await post(draft.id + "/apply", { ...apply(bad), digest: "forged" })).statusCode).toBe(409);
+  expect(deps.db.read().revision).toBe(0);
   bad.data.budget = false;
   bad.data.phases[0].tasks = [{ name: "Conferir", start: "2026-09-01", end: "2026-09-02", dependencies: [] }];
   const schedule = await preview(bad);
   const first = await success(draft.id + "/apply", apply(schedule));
+  expect(first.receipt?.lineIds).toEqual([]);
+  expect(deps.db.read().projects[0].finance.lines).toHaveLength(0);
   const second = await success(first.id + "/continue", { version: first.version });
   second.data.total = 8000000;
   for (const phase of second.data.phases) phase.cost = 0;
   const checked = await preview(second);
   expect(checked.preview?.errors).toEqual([]);
-  await success(second.id + "/apply", apply(checked));
+  const completed = await success(second.id + "/apply", apply(checked));
+  expect((await post(completed.id + "/continue", { version: completed.version })).statusCode).toBe(409);
   const p = deps.db.read().projects[0];
   expect(p.planning.phases).toHaveLength(3);
   expect(p.planning.tasks).toHaveLength(1);
@@ -202,6 +209,8 @@ it("binds live portal exposure and rejects stale revisions, wrong projects and c
   expect((await post(draft.id + "/apply", apply(refreshed))).statusCode).toBe(409);
   fileForProject();
   expect((await post(draft.id + "/apply", { ...apply(refreshed), visible: true })).statusCode).toBe(409);
+  expect(db.read().projects[0].planning.phases).toHaveLength(0);
+  expect(db.read().projects[0].files).toHaveLength(2);
   const final = await preview(refreshed);
   await success(draft.id + "/apply", { ...apply(final), visible: true });
   const guest = portal(db.read().projects[0], "Empresa");
@@ -219,8 +228,11 @@ it("rolls back the workspace, file and event when receipt storage fails and acce
   expect(db.read().revision).toBe(0);
   expect(db.events()).toHaveLength(0);
   expect(db.sql.prepare("SELECT count(*) FROM files").pluck().get()).toBe(0);
+  expect(contracts(db.sql, deps.time).get(draft.id).receipt).toBeUndefined();
   db.sql.exec("DROP TRIGGER fail_receipt");
-  await success(draft.id + "/apply", action);
+  const retried = await success(draft.id + "/apply", action);
+  expect((await success(draft.id + "/apply", action)).receipt).toEqual(retried.receipt);
+  expect(db.events()).toHaveLength(1);
   expect(db.read().revision).toBe(1);
 });
 it("deduplicates operator drafts, expires temporary data, and drops staged files from backups", async () => {
@@ -322,6 +334,7 @@ it("blocks external sends in demo and keeps a stale discard from removing a newe
   expect((await post(draft.id + "/discard", { version: draft.version })).statusCode).toBe(409);
   expect((await post(draft.id + "/discard", { version: invalid.version })).statusCode).toBe(200);
   expect((await app.inject("/api/contracts/" + draft.id)).statusCode).toBe(404);
+  expect(deps.db.file(input.projectId, input.fileId)?.bytes).toEqual(file);
 });
 
 it("uses detail lines in place of a phase subtotal while keeping a cost ceiling private and outside the forecast", async () => {
@@ -410,4 +423,45 @@ it("merges a project annex with independent citations, verifies its bytes at com
   expect(p.end).not.toBe(p.finance.proposals[0].header.end);
   clearContractBackup(db.sql);
   expect(contracts(db.sql, deps.time).get(draft.id).receipt?.accepted?.version).toBe(1);
+});
+
+it("cancels a consented read while the provider is pending and permits a local retry", async () => {
+  const f = fileForProject();
+  const key = randomUUID();
+  let started!: () => void;
+  const providerStarted = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let calls = 0;
+  deps.demo = false;
+  deps.options = () => ({ WhatsApp: false, Saldo: false, model: true });
+  deps.ai = () => ({
+    model: "fixture",
+    plan: (_body, signal) =>
+      new Promise((_resolve, reject) => {
+        calls++;
+        started();
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      }),
+  });
+  const pending = post("extract", { ...f, key, consent: true });
+  await Promise.race([
+    providerStarted,
+    pending.then(() => {
+      throw Error("Expected the provider to receive a request");
+    }),
+  ]);
+  const progress = () => app.inject("/api/contracts/progress/" + key);
+  expect((await progress()).json()).toEqual({ page: 3, total: 3 });
+  expect((await post("cancel", { key })).statusCode).toBe(200);
+  const result = await pending;
+  expect(result.statusCode).toBe(400);
+  expect(result.json().error).toMatch(/cancelada/);
+  expect((await progress()).json()).toEqual({ page: 0, total: 0 });
+  const list = () => app.inject("/api/contracts?projectId=" + f.projectId);
+  expect((await list()).json()).toEqual([]);
+  expect(deps.db.read().revision).toBe(1);
+  const local = await success("extract", { ...f, key: randomUUID() });
+  expect((await list()).json()).toMatchObject([{ id: local.id }]);
+  expect(calls).toBe(1);
 });
